@@ -1,0 +1,53 @@
+# Demo local completa: `docker compose up -d --build`
+# Solo la base de datos (para desarrollar con `dotnet run`): `docker compose up -d postgres`
+#
+# Los valores por defecto son de desarrollo. Para cambiarlos, cree un archivo .env en esta carpeta. Ese archivo no se sube.
+name: simon-fleet
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: simonfleet
+      POSTGRES_USER: fleet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fleet_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHEoo", "pg_isready -U fleet -d simonfleet"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: src/SimonFleet.Api/Dockerfile
+    environment:
+      # Development activa migraciones automáticas, datos de demostración y la documentación de la API.
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Fleet: Host=postgres;Port=5432;Database=simonfleet;Username=fleet;Password=${POSTGRES_PASSWORD:-fleet_dev_password}
+      Jwt__Secret: ${JWT_SECRET:-dev-only-jwt-secret-change-me-0123456789abcdef}
+      Ingest__DeviceKey: ${DEVICE_KEY:-dev-only-device-key-0123456789}
+    ports:
+      - "5080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  simulator:
+    build:
+      context: ./backend
+      dockerfile: src/SimonFleet.Simulator/Dockerfile
+    environment:
+      Simulator__ApiBaseUrl: http://api:8080
+      Simulator__DeviceKey: ${DEVICE_KEY:-dev-only-device-key-0123456789}
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
