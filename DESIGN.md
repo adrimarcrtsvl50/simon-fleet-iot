@@ -229,7 +229,40 @@ un XSS podría leerlo. Se mitiga con tokens cortos, sin HTML inyectado y con el 
 autoridad. La alternativa (cookie `HttpOnly`) protege mejor el token pero complica el WebSocket y
 el uso desde la app móvil.
 
-## 8. Modelo de datos
+## 8. Aplicación móvil
+
+La app (Expo / React Native) replica el panel: mapa en vivo, lista de vehículos, detalle con
+gráficos y, solo para administradores, alertas. Aplica **la misma estrategia que la web** con las
+piezas equivalentes de la plataforma:
+
+| Necesidad | Web | Móvil |
+|---|---|---|
+| Fuente de verdad local | IndexedDB (Dexie) | Almacén en memoria persistido en AsyncStorage |
+| Token | `localStorage` | **SecureStore** (Keychain / Keystore, cifrado) |
+| Detectar cortes | Eventos `online` / `offline` | NetInfo + `AppState` (al volver a primer plano se reconecta) |
+| Acciones sin red | Outbox | Outbox, escrito en disco en el momento para sobrevivir al cierre de la app |
+| Tiempo real | WebSocket + reconexión | El mismo cliente WebSocket |
+| Gráficos | Recharts | SVG propio (`react-native-svg`), sin librería de gráficos |
+
+**Notificaciones push.** Hay dos caminos y la app usa el mejor disponible:
+
+1. **Push remoto.** La app registra su token Expo (`POST /api/push-tokens`) y el backend, al crear o
+   escalar una alerta, la envía por el servicio Expo Push a los administradores, aunque la app esté
+   cerrada. El envío va por una cola en segundo plano y los tokens dados de baja se eliminan solos.
+2. **Notificación local (respaldo).** Si no hay token remoto, la propia app genera la notificación
+   al recibir la alerta por WebSocket.
+
+**Limitación honesta:** desde el SDK 53, Expo Go ya no admite push remoto en Android; requiere un
+*development build* con un proyecto EAS. Por eso en Expo Go se ve el camino 2. El camino 1 está
+implementado en ambos extremos, pero **no se pudo probar de punta a punta** en este entorno: la app
+se verificó con comprobación de tipos, tests de la lógica de sincronización y la compilación del
+bundle de Android, no en un dispositivo físico.
+
+**Trade-off — lógica duplicada.** Tipos, cliente WebSocket, muestreo y formato existen en `frontend/`
+y en `mobile/`. Un paquete compartido evitaría la duplicación a cambio de configurar un monorepo
+(Metro y Vite resuelven dependencias de forma distinta); se priorizó que cada proyecto compile solo.
+
+## 9. Modelo de datos
 
 | Tabla | Contenido | Índices relevantes |
 |---|---|---|
@@ -240,19 +273,20 @@ el uso desde la app móvil.
 | `alerts` | Alertas con sus fechas de creación, reconocimiento y resolución | único parcial: una activa por vehículo y tipo |
 | `push_tokens` | Tokens Expo de los móviles | único por token |
 
-## 9. Estrategia de pruebas
+## 10. Estrategia de pruebas
 
 | Capa | Qué se prueba | Cómo |
 |---|---|---|
 | Dominio (91 tests) | JWT (firma alterada, `alg: none`, expiración…), hash, predicción, histéresis, máscara, validación, simulador | xUnit sin dependencias, reloj falso |
 | API (22 tests) | Login, roles, ingesta idempotente, ciclo completo de una alerta, WebSocket por rol | API real en memoria + **PostgreSQL real** (Testcontainers) |
 | Web (47 tests) | Outbox, sincronización, cliente WebSocket, rutas protegidas, sesión | Vitest, `fake-indexeddb`, WebSocket simulado |
+| Móvil (8 tests) | Outbox, persistencia tras reinicio, sincronización por deltas, caché de telemetría | Jest (`jest-expo`) con AsyncStorage simulado |
 
 Dos tests merecen mención: uno comprueba que **la configuración real de la demo** dispara la
 alerta entre 1 y 5 minutos tras arrancar, y otro que los vehículos del simulador coinciden con los
 registrados en la API. Si alguien rompe el escenario del video, los tests fallan.
 
-## 10. Trade-offs y trabajo futuro
+## 11. Trade-offs y trabajo futuro
 
 | Decisión | Se ganó | Se perdió | Siguiente paso |
 |---|---|---|---|

@@ -45,7 +45,7 @@ Son credenciales de demostración: no existen fuera del entorno `Development`.
    ve los IDs enmascarados (`DEV-****-TR07`), no tiene pestaña *Alertas* y no ve la autonomía.
 2. **Alerta predictiva.** El «Camión 01» arranca con ~62 minutos de autonomía. En unos **2 minutos**
    baja de 1 hora: aparece un aviso en la sesión del administrador y el contador en *Alertas*.
-3. **Offline.** Ver la sección 5.
+3. **Offline.** Ver la sección 6.
 
 Para repetir la demo desde cero (borra los datos):
 
@@ -85,7 +85,38 @@ npm run dev
 > El service worker solo se activa en la versión compilada. Para probar el modo offline completo usa
 > Docker (puerto 8080) o `npm run build && npm run preview` (puerto 4173).
 
-## 4. Tests
+## 4. Aplicación móvil (Expo)
+
+Necesitas Node.js y, en el teléfono, la app **Expo Go** (Android o iOS). El teléfono y el equipo
+deben estar en la **misma red wifi**, y la demo de Docker debe estar en marcha.
+
+```bash
+cd mobile
+npm install
+npx expo start
+```
+
+Escanea el código QR con Expo Go (Android) o con la cámara (iOS). Los usuarios son los mismos de la
+demo web.
+
+- **Dirección de la API.** La app usa sola la IP del equipo que ejecuta `expo start`, con el puerto
+  5080. Para indicar otra: `EXPO_PUBLIC_API_URL=http://192.168.1.50:5080 npx expo start`.
+- **Si no conecta**, el cortafuegos de Windows suele estar bloqueando el puerto 5080: permite el
+  acceso a Docker en redes privadas.
+- **Emulador de Android.** Usa `EXPO_PUBLIC_API_URL=http://10.0.2.2:5080`.
+- **Offline.** Activa el modo avión: la flota, los gráficos y las alertas siguen visibles; lo que
+  reconozcas queda pendiente y se envía al volver la conexión.
+- **Notificaciones.** En Expo Go llegan como notificación local cuando la app recibe la alerta. El
+  push remoto (con la app cerrada) requiere un *development build* y un proyecto EAS; ver DESIGN.md.
+
+Tests y tipos:
+
+```bash
+npm test
+npm run typecheck
+```
+
+## 5. Tests
 
 **Backend** — 113 tests. Los de integración necesitan Docker en marcha:
 
@@ -108,7 +139,7 @@ npm run lint
 npm run typecheck
 ```
 
-## 5. Cómo probar el modo offline
+## 6. Cómo probar el modo offline
 
 Con la demo en Docker y la sesión iniciada como **administrador** en http://localhost:8080:
 
@@ -132,7 +163,7 @@ aplicación abre igual porque el service worker la tiene en caché.
 Con la API detenida, mira los logs del simulador (`docker compose logs -f simulator`): acumula
 lecturas en su búfer. Al arrancar la API las reenvía en lotes y el histórico no tiene huecos.
 
-## 6. Configuración
+## 7. Configuración
 
 La demo arranca con las claves que ya trae `docker-compose.yml`: la base usa `fleet_dev_password`, el token `dev-only-jwt-secret-change-me-0123456789abcdef` y los vehículos `dev-only-device-key-0123456789`. Para usar otras, crea un archivo `.env` en la raíz, junto a ese archivo. Ese archivo no se sube.
 
@@ -150,7 +181,7 @@ Parámetros del cálculo predictivo (sección `FuelPrediction`): ventana (`Windo
 alerta (`AlertThresholdHours`, 1), umbral crítico (`CriticalThresholdHours`, 0.5) y umbral de
 resolución (`ResolveThresholdHours`, 1.2).
 
-## 7. Problemas frecuentes
+## 8. Problemas frecuentes
 
 | Síntoma | Solución |
 |---|---|

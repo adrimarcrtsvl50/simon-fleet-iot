@@ -57,4 +57,5 @@ docker-compose.yml            Demo completa
 ```bash
 dotnet test backend            # 113 tests (los de integración requieren Docker)
 cd frontend && npm test        # 47 tests
+cd mobile && npm test          # 8 tests
 ```
