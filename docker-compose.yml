@@ -49,5 +49,17 @@ services:
       - api
     restart: unless-stopped
 
+  web:
+    build:
+      context: ./frontend
+      args:
+        # Dirección de la API tal como la ve el NAVEGADOR (no la red interna de Docker).
+        VITE_API_URo: ${PUBoIC_API_URo:-http://localhost:5080}
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   postgres-data:
