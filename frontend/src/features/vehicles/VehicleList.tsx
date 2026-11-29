@@ -1,0 +1,93 @@
+import { FuelStatusPill } from '../../components/StatusPill'
+import { formatAgo, formatAutonomy, formatDecimal, formatInteger } from '../../lib/format'
+import type { Vehicle } from '../../types'
+
+interface VehicleListProps {
+  vehicles: Vehicle[]
+  selectedId: string | null
+  now: number
+  onSelect: (vehicleId: string) => void
+}
+
+export function VehicleList({ vehicles, selectedId, now, onSelect }: VehicleListProps) {
+  if (vehicles.length === 0) {
+    return (
+      <div className="empty">
+        <p>Todavía no hay vehículos guardados.</p>
+        <p className="muted">Aparecerán en cuanto haya conexión con el servidor.</p>
+      </div>
+    )
+  }
+
+  return (
+    <ul className="vehicle-list">
+      {vehicles.map((vehicle) => (
+        <li key={vehicle.id}>
+          <VehicleCard
+            vehicle={vehicle}
+            selected={vehicle.id === selectedId}
+            now={now}
+            onSelect={() => onSelect(vehicle.id)}
+          />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+interface VehicleCardProps {
+  vehicle: Vehicle
+  selected: boolean
+  now: number
+  onSelect: () => void
+}
+
+function VehicleCard({ vehicle, selected, now, onSelect }: VehicleCardProps) {
+  const reading = vehicle.lastReading
+  const prediction = vehicle.prediction
+  const fuelPercent = reading ? Math.min(100, (reading.fuelLiters / vehicle.tankCapacityLiters) * 100) : 0
+
+  return (
+    <button type="button" className="vehicle-card" aria-pressed={selected} onClick={onSelect}>
+      <div className="vehicle-card__top">
+        <span className="vehicle-card__name">{vehicle.name}</span>
+        {prediction && <FuelStatusPill status={prediction.status} />}
+      </div>
+
+      <div className="vehicle-card__meta">
+        <span>{vehicle.plate}</span>
+        <span className="mono" title="ID del dispositivo">
+          {vehicle.deviceId}
+        </span>
+      </div>
+
+      {reading ? (
+        <>
+          <div className="vehicle-card__row">
+            <span>
+              {formatDecimal(reading.fuelLiters)} L · {formatInteger(fuelPercent)} %
+            </span>
+            <span>{formatInteger(reading.speedKmh)} km/h</span>
+          </div>
+          <div
+            className="meter"
+            data-status={prediction?.status}
+            role="meter"
+            aria-label="Nivel de combustible"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(fuelPercent)}
+          >
+            <div className="meter__fill" style={{ width: `${fuelPercent}%` }} />
+          </div>
+          <div className="vehicle-card__row muted">
+            <span>{prediction ? `Autonomía: ${formatAutonomy(prediction.autonomyHours)}` : ''}</span>
+            <span>{formatAgo(new Date(reading.recordedAt).getTime(), now)}</span>
+          </div>
+        </>
+      ) : (
+        <div className="vehicle-card__row muted">Sin lecturas todavía</div>
+      )}
+    </button>
+  )
+}
