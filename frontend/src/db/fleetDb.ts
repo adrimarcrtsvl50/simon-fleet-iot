@@ -12,8 +12,6 @@ export const META = {
   ownerUserId: 'ownerUserId',
   /** Última vez que se confirmaron datos frescos del servidor (ms). */
   lastSyncAt: 'lastSyncAt',
-  /** `updatedAt` más reciente recibido: cursor para pedir solo alertas nuevas. */
-  alertsCursor: 'alertsCursor',
 } as const
 
 /**

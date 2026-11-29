@@ -1,5 +1,11 @@
 import type { Alert, Session, Vehicle } from '../types'
 
+/**
+ * Las lecturas de prueba son siempre recientes. Con una fecha fija, los tests que pasan por la
+ * limpieza de telemetría antigua empezarían a fallar al día siguiente de escribirlos.
+ */
+export const RECENT_READING_AT = new Date(Date.now() - 60_000).toISOString()
+
 export function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
   return {
     id: 'vehicle-1',
@@ -8,7 +14,7 @@ export function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
     name: 'Van 02',
     tankCapacityLiters: 70,
     lastReading: {
-      recordedAt: '2026-11-27T12:00:00+00:00',
+      recordedAt: RECENT_READING_AT,
       latitude: 4.65,
       longitude: -74.06,
       speedKmh: 42,

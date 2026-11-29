@@ -32,30 +32,57 @@ export async function restoreLastSync(): Promise<void> {
   connectionStore.set({ lastSyncAt: (await getMeta<number>(META.lastSyncAt)) ?? null })
 }
 
-/** Reemplaza la flota local por la del servidor. */
+/** Reemplaza la flota local por la del servidor, incluida la telemetría de vehículos que ya no existen. */
 export async function syncVehicles(): Promise<void> {
   const vehicles = await api.vehicles()
+  const currentIds = new Set(vehicles.map((vehicle) => vehicle.id))
 
   await db.transaction('rw', [db.vehicles, db.telemetry], async () => {
     await db.vehicles.clear()
     await db.vehicles.bulkPut(vehicles)
+    await db.telemetry.filter((point) => !currentIds.has(point.vehicleId)).delete()
     await db.telemetry.bulkPut(latestPoints(vehicles))
   })
   await markSynced()
 }
 
+/** Momento (reloj local) en que llegó en vivo cada alerta; solo importa mientras hay una descarga en curso. */
+const liveAlertReceivedAt = new Map<string, number>()
+
 /**
- * Sincronización por deltas: solo pide las alertas modificadas desde el cursor. El cursor es una
- * fecha del SERVIDOR (el `updatedAt` más reciente recibido), así que no depende del reloj del cliente.
+ * Reconcilia las alertas locales con una **instantánea** del servidor: lo que el servidor ya no
+ * tiene se borra de la caché. Pedir solo «lo nuevo» no bastaba: si una alerta desaparecía en el
+ * servidor (base de datos restaurada o reiniciada), el navegador la conservaba para siempre.
+ *
+ * La instantánea y los mensajes en vivo viajan por canales distintos y pueden cruzarse, así que:
+ *  - no se borra una alerta que llegó por WebSocket después de pedir la instantánea, y
+ *  - no se sobrescribe una versión local más reciente que la de la instantánea.
  */
 export async function syncAlerts(): Promise<void> {
-  const cursor = await getMeta<string>(META.alertsCursor)
-  const alerts = await api.alerts(cursor)
-  if (alerts.length === 0) return
+  const requestedAt = Date.now()
+  const snapshot = await api.alerts()
+  const snapshotIds = new Set(snapshot.map((alert) => alert.id))
 
-  await db.alerts.bulkPut(alerts)
-  const newest = alerts.reduce((max, alert) => (alert.updatedAt > max ? alert.updatedAt : max), cursor ?? '')
-  await setMeta(META.alertsCursor, newest)
+  await db.transaction('rw', db.alerts, async () => {
+    const local = new Map((await db.alerts.toArray()).map((alert) => [alert.id, alert]))
+
+    const gone = [...local.keys()].filter(
+      (id) => !snapshotIds.has(id) && (liveAlertReceivedAt.get(id) ?? 0) < requestedAt,
+    )
+    await db.alerts.bulkDelete(gone)
+
+    await db.alerts.bulkPut(
+      snapshot.filter((alert) => {
+        const current = local.get(alert.id)
+        return !current || Date.parse(current.updatedAt) <= Date.parse(alert.updatedAt)
+      }),
+    )
+  })
+
+  // Lo recibido antes de esta descarga ya está cubierto por la instantánea.
+  for (const [id, receivedAt] of liveAlertReceivedAt) {
+    if (receivedAt < requestedAt) liveAlertReceivedAt.delete(id)
+  }
 }
 
 /** Descarga el histórico de un vehículo y lo fusiona con lo que ya hay guardado. */
@@ -105,6 +132,7 @@ export async function applyServerMessage(message: ServerMessage): Promise<void> 
       break
 
     case 'alert':
+      liveAlertReceivedAt.set(message.alert.id, Date.now())
       await db.alerts.put(message.alert)
       break
 

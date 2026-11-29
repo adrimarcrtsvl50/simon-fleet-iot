@@ -108,7 +108,7 @@ public sealed class Alert
 
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>Último cambio (creación, escalado, reconocimiento o resolución). Permite sincronizar por deltas.</summary>
+    /// <summary>Último cambio (creación, escalado, reconocimiento o resolución). Ordena el listado y dice cuál de dos versiones es la más reciente.</summary>
     public DateTimeOffset UpdatedAt { get; set; }
 
     public DateTimeOffset? AcknowledgedAt { get; set; }

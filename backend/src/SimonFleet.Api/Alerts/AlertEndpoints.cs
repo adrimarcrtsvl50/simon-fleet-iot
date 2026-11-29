@@ -44,28 +44,27 @@ public static class AlertEndpoints
         var group = app.MapGroup("/api/alerts").WithTags("Alertas").RequireAuthorization(Policies.AdminOnly);
 
         group.MapGet("/", ListAsync)
-            .WithSummary("Alertas predictivas. Con 'since' devuelve solo las modificadas desde esa fecha.");
+            .WithSummary("Alertas predictivas más recientes. Con 'activeOnly=true', solo las no resueltas.");
 
         group.MapPost("/{id:guid}/ack", AcknowledgeAsync)
+            .RequireExistingUser()
             .WithSummary("Marca una alerta como reconocida. Es idempotente.");
 
         return app;
     }
 
+    /// <summary>
+    /// Devuelve una instantánea, no un incremento: el cliente la usa para reconciliar su caché y
+    /// eliminar lo que el servidor ya no tiene. Los cambios posteriores le llegan por WebSocket.
+    /// </summary>
     private static async Task<Ok<List<AlertDto>>> ListAsync(
-        bool? activeOnly, DateTimeOffset? since, FleetDbContext db, CancellationToken cancellationToken)
+        bool? activeOnly, FleetDbContext db, CancellationToken cancellationToken)
     {
         var query = db.Alerts.AsNoTracking().Include(a => a.Vehicle).AsQueryable();
 
         if (activeOnly == true)
         {
             query = query.Where(a => a.ResolvedAt == null);
-        }
-
-        if (since is { } modifiedSince)
-        {
-            var sinceUtc = modifiedSince.ToUniversalTime();
-            query = query.Where(a => a.UpdatedAt >= sinceUtc);
         }
 
         var alerts = await query

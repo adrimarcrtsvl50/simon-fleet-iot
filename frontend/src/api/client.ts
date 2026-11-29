@@ -97,9 +97,8 @@ export const api = {
     return request<Reading[]>(`/api/vehicles/${vehicleId}/telemetry?${query}`)
   },
 
-  /** Con `since` devuelve solo las alertas modificadas desde esa fecha (sincronización por deltas). */
-  alerts: (since?: string) =>
-    request<Alert[]>(since ? `/api/alerts?${new URLSearchParams({ since })}` : '/api/alerts'),
+  /** Instantánea de las alertas más recientes (activas y resueltas). */
+  alerts: () => request<Alert[]>('/api/alerts'),
 
   acknowledgeAlert: (alertId: string) => request<Alert>(`/api/alerts/${alertId}/ack`, { method: 'POST' }),
 }

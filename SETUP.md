@@ -118,7 +118,7 @@ npm run typecheck
 
 ## 5. Tests
 
-**Backend** — 113 tests. Los de integración necesitan Docker en marcha:
+**Backend** — 114 tests. Los de integración necesitan Docker en marcha:
 
 ```bash
 dotnet test backend
@@ -130,7 +130,7 @@ Solo los unitarios (sin Docker):
 dotnet test backend --filter "FullyQualifiedName~Unit"
 ```
 
-**Web** — 47 tests, más análisis estático y comprobación de tipos:
+**Web** — 51 tests, más análisis estático y comprobación de tipos:
 
 ```bash
 cd frontend

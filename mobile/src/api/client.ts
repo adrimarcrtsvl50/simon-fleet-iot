@@ -101,7 +101,8 @@ export const api = {
       })}`,
     ),
 
-  alerts: (since?: string | null) => request<Alert[]>(since ? `/api/alerts?${query({ since })}` : '/api/alerts'),
+  /** Instantánea de las alertas más recientes (activas y resueltas). */
+  alerts: () => request<Alert[]>('/api/alerts'),
 
   acknowledgeAlert: (alertId: string) => request<Alert>(`/api/alerts/${alertId}/ack`, { method: 'POST' }),
 

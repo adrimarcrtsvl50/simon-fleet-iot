@@ -109,6 +109,10 @@ autorización estándar (`RequireAuthorization("AdminOnly")`) sin reimplementarl
   el token.
 - **Secretos**: por configuración o variable de entorno; la API no arranca si el secreto JWT tiene
   menos de 32 caracteres.
+- **Usuarios que dejan de existir**: un JWT es válido hasta que expira aunque su usuario se haya
+  eliminado. Para las lecturas se acepta ese margen (es el precio de no consultar la base de datos
+  en cada petición). Las operaciones que quedan ligadas al usuario, como reconocer una alerta,
+  comprueban que siga existiendo y responden 401 para forzar un nuevo inicio de sesión.
 
 **Trade-off asumido — sin refresh tokens.** El token dura 60 minutos (8 horas en desarrollo, para
 que una demo no se interrumpa). Al expirar hay que volver a iniciar sesión. Un sistema real
@@ -215,10 +219,20 @@ simplemente deja de actualizarse.
 | Mapa sin red | Las teselas ya vistas quedan en caché (*CacheFirst*, 7 días) |
 | Actuar sin red | **Outbox**: reconocer una alerta se guarda en una cola y se muestra como «pendiente de sincronizar» |
 | Recuperar la conexión | Reconexión con espera exponencial y aleatoriedad (1 s → 30 s); al reconectar: primero se sube lo pendiente, luego se baja el estado |
-| No perderse nada | Alertas por **deltas** con un cursor de fecha del servidor (inmune al reloj del cliente) |
+| No perderse nada ni conservar lo que ya no existe | En cada (re)conexión se descarga una **instantánea** de flota y alertas y la caché se **reconcilia** con ella: lo que el servidor ya no tiene se borra. Después, los cambios llegan por WebSocket |
 | Conexiones «zombis» | Latido de aplicación: si el servidor calla 50 s, se cierra y se reconecta |
 | Datos viejos sin avisar | Indicador permanente: estado, antigüedad de los datos y cambios pendientes |
 | WebSocket bloqueado (proxy) | Refresco periódico por REST como red de seguridad |
+
+**Por qué instantánea y no «solo lo nuevo».** La primera versión pedía únicamente las alertas
+modificadas desde la última sincronización. Era más eficiente, pero tenía un fallo que apareció al
+reiniciar la base de datos en una demo: el servidor ya no tenía una alerta y el navegador la
+conservaba para siempre, porque un incremento no puede comunicar que algo **dejó de existir**. La
+instantánea sí. El coste es descargar como mucho 200 alertas por reconexión.
+
+Instantánea y WebSocket viajan por canales distintos y pueden cruzarse, así que la reconciliación
+respeta dos reglas: no borra una alerta que llegó en vivo después de pedir la instantánea, y no
+sobrescribe una versión local más reciente que la recibida.
 
 El reconocimiento de alertas es **idempotente en el servidor**, así que reenviar la cola nunca hace
 daño. Un error permanente (la alerta ya no existe) se descarta para no bloquear la cola; uno
@@ -278,9 +292,9 @@ y en `mobile/`. Un paquete compartido evitaría la duplicación a cambio de conf
 | Capa | Qué se prueba | Cómo |
 |---|---|---|
 | Dominio (91 tests) | JWT (firma alterada, `alg: none`, expiración…), hash, predicción, histéresis, máscara, validación, simulador | xUnit sin dependencias, reloj falso |
-| API (22 tests) | Login, roles, ingesta idempotente, ciclo completo de una alerta, WebSocket por rol | API real en memoria + **PostgreSQL real** (Testcontainers) |
-| Web (47 tests) | Outbox, sincronización, cliente WebSocket, rutas protegidas, sesión | Vitest, `fake-indexeddb`, WebSocket simulado |
-| Móvil (8 tests) | Outbox, persistencia tras reinicio, sincronización por deltas, caché de telemetría | Jest (`jest-expo`) con AsyncStorage simulado |
+| API (23 tests) | Login, roles, ingesta idempotente, ciclo completo de una alerta, sesiones huérfanas, WebSocket por rol | API real en memoria + **PostgreSQL real** (Testcontainers) |
+| Web (51 tests) | Outbox, reconciliación de la caché, cliente WebSocket, rutas protegidas, sesión | Vitest, `fake-indexeddb`, WebSocket simulado |
+| Móvil (10 tests) | Outbox, persistencia tras reinicio, reconciliación de la caché, telemetría | Jest (`jest-expo`) con AsyncStorage simulado |
 
 Dos tests merecen mención: uno comprueba que **la configuración real de la demo** dispara la
 alerta entre 1 y 5 minutos tras arrancar, y otro que los vehículos del simulador coinciden con los

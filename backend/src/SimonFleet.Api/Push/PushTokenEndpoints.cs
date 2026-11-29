@@ -17,6 +17,7 @@ public static partial class PushTokenEndpoints
         var group = app.MapGroup("/api/push-tokens").WithTags("Notificaciones push").RequireAuthorization();
 
         group.MapPost("/", RegisterAsync)
+            .RequireExistingUser()
             .WithSummary("Registra el token Expo del dispositivo móvil del usuario.");
 
         group.MapPost("/unregister", UnregisterAsync)

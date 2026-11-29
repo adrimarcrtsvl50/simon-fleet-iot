@@ -42,21 +42,63 @@ describe('sincronización con el servidor', () => {
     expect(await db.vehicles.toCollection().primaryKeys()).toEqual(['vehicle-1'])
   })
 
-  it('las alertas se piden por deltas usando como cursor la fecha del servidor', async () => {
-    const fetchAlerts = vi
-      .spyOn(api, 'alerts')
-      .mockResolvedValueOnce([
-        makeAlert({ id: 'a', updatedAt: '2026-11-27T12:00:00+00:00' }),
-        makeAlert({ id: 'b', updatedAt: '2026-11-27T12:07:00+00:00' }),
-      ])
-      .mockResolvedValueOnce([])
+  it('una alerta que el servidor ya no tiene desaparece de la caché', async () => {
+    // Caso real: se reinició la base de datos del servidor y el navegador conservaba la alerta antigua.
+    await db.alerts.bulkPut([makeAlert({ id: 'de-la-base-anterior' }), makeAlert({ id: 'vigente' })])
+    vi.spyOn(api, 'alerts').mockResolvedValue([makeAlert({ id: 'vigente', severity: 'critical' })])
 
     await syncAlerts()
+
+    expect(await db.alerts.toCollection().primaryKeys()).toEqual(['vigente'])
+    expect((await db.alerts.get('vigente'))?.severity).toBe('critical')
+  })
+
+  it('si el servidor no tiene alertas, la caché queda vacía', async () => {
+    await db.alerts.put(makeAlert())
+    vi.spyOn(api, 'alerts').mockResolvedValue([])
+
     await syncAlerts()
 
-    expect(fetchAlerts).toHaveBeenNthCalledWith(1, undefined)
-    expect(fetchAlerts).toHaveBeenNthCalledWith(2, '2026-11-27T12:07:00+00:00')
-    expect(await db.alerts.count()).toBe(2)
+    expect(await db.alerts.count()).toBe(0)
+  })
+
+  it('no borra una alerta que llegó en vivo mientras se descargaba la instantánea', async () => {
+    // La instantánea se pidió antes de que existiera la alerta; el mensaje en vivo llega primero.
+    vi.spyOn(api, 'alerts').mockImplementation(async () => {
+      await applyServerMessage({ type: 'alert', alert: makeAlert({ id: 'recien-creada' }) })
+      return []
+    })
+
+    await syncAlerts()
+
+    expect(await db.alerts.toCollection().primaryKeys()).toEqual(['recien-creada'])
+  })
+
+  it('la instantánea no pisa una versión más reciente recibida en vivo', async () => {
+    const stale = makeAlert({ updatedAt: '2026-11-27T12:00:00+00:00' })
+    const acknowledged = makeAlert({
+      updatedAt: '2026-11-27T12:00:30+00:00',
+      acknowledgedAt: '2026-11-27T12:00:30+00:00',
+    })
+    vi.spyOn(api, 'alerts').mockImplementation(async () => {
+      await applyServerMessage({ type: 'alert', alert: acknowledged })
+      return [stale]
+    })
+
+    await syncAlerts()
+
+    expect((await db.alerts.get('alert-1'))?.acknowledgedAt).toBe('2026-11-27T12:00:30+00:00')
+  })
+
+  it('al sincronizar la flota se descarta la telemetría de vehículos que ya no existen', async () => {
+    vi.spyOn(api, 'vehicles').mockResolvedValueOnce([makeVehicle({ id: 'retirado' }), makeVehicle()])
+    await syncVehicles()
+
+    vi.spyOn(api, 'vehicles').mockResolvedValueOnce([makeVehicle()])
+    await syncVehicles()
+
+    const remaining = await db.telemetry.toArray()
+    expect(remaining.map((point) => point.vehicleId)).toEqual(['vehicle-1'])
   })
 
   it('un operador nunca pide alertas ni toca la cola de salida', async () => {
@@ -76,7 +118,9 @@ describe('sincronización con el servidor', () => {
     const fetchHistory = vi
       .spyOn(api, 'history')
       .mockRejectedValueOnce(new NetworkError())
-      .mockResolvedValue([{ ...makeVehicle().lastReading!, recordedAt: '2026-11-27T11:30:00+00:00' }])
+      .mockResolvedValue([
+        { ...makeVehicle().lastReading!, recordedAt: new Date(Date.now() - 30 * 60_000).toISOString() },
+      ])
 
     await syncAll(false)
 

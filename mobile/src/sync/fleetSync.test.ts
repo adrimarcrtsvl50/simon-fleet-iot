@@ -132,18 +132,46 @@ describe('sincronización en el móvil', () => {
     expect(Object.keys(fleetStore.get().vehicles)).toEqual(['vehicle-1'])
   })
 
-  it('las alertas se piden por deltas con el cursor del servidor', async () => {
-    const fetchAlerts = jest
-      .spyOn(api, 'alerts')
-      .mockResolvedValueOnce([alert({ id: 'a' }), alert({ id: 'b', updatedAt: '2026-11-27T12:07:00+00:00' })])
-      .mockResolvedValueOnce([])
+  it('una alerta que el servidor ya no tiene desaparece del teléfono', async () => {
+    // Caso real: se reinició la base de datos del servidor y la app conservaba la alerta antigua.
+    fleetStore.set({ alerts: { vieja: alert({ id: 'vieja' }), vigente: alert({ id: 'vigente' }) } })
+    jest.spyOn(api, 'alerts').mockResolvedValue([alert({ id: 'vigente', severity: 'critical' })])
 
     await syncAlerts()
+
+    expect(Object.keys(fleetStore.get().alerts)).toEqual(['vigente'])
+    expect(fleetStore.get().alerts.vigente.severity).toBe('critical')
+  })
+
+  it('no borra ni pisa lo que llegó en vivo mientras se descargaba la instantánea', async () => {
+    const stale = alert({ id: 'conocida', updatedAt: '2026-11-27T12:00:00+00:00' })
+    const acknowledged = alert({
+      id: 'conocida',
+      updatedAt: '2026-11-27T12:00:30+00:00',
+      acknowledgedAt: '2026-11-27T12:00:30+00:00',
+    })
+    jest.spyOn(api, 'alerts').mockImplementation(async () => {
+      applyServerMessage({ type: 'alert', alert: alert({ id: 'recien-creada' }) })
+      applyServerMessage({ type: 'alert', alert: acknowledged })
+      return [stale]
+    })
+
     await syncAlerts()
 
-    expect(fetchAlerts).toHaveBeenNthCalledWith(1, null)
-    expect(fetchAlerts).toHaveBeenNthCalledWith(2, '2026-11-27T12:07:00+00:00')
-    expect(Object.keys(fleetStore.get().alerts)).toHaveLength(2)
+    expect(Object.keys(fleetStore.get().alerts).sort()).toEqual(['conocida', 'recien-creada'])
+    expect(fleetStore.get().alerts.conocida.acknowledgedAt).toBe('2026-11-27T12:00:30+00:00')
+  })
+
+  it('al sincronizar la flota se descarta la telemetría de vehículos que ya no existen', async () => {
+    jest.spyOn(api, 'history').mockResolvedValue([])
+    jest.spyOn(api, 'vehicles').mockResolvedValueOnce([vehicle({ id: 'retirado' }), vehicle()])
+    await syncAll(false)
+    expect(Object.keys(fleetStore.get().telemetry).sort()).toEqual(['retirado', 'vehicle-1'])
+
+    jest.spyOn(api, 'vehicles').mockResolvedValueOnce([vehicle()])
+    await syncAll(false)
+
+    expect(Object.keys(fleetStore.get().telemetry)).toEqual(['vehicle-1'])
   })
 
   it('la caché de telemetría no duplica, queda ordenada y descarta lo antiguo', () => {

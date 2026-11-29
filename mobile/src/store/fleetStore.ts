@@ -11,7 +11,6 @@ interface PersistedState {
   alerts: Record<string, Alert>
   telemetry: Record<string, TelemetryPoint[]>
   outbox: OutboxItem[]
-  alertsCursor: string | null
   lastSyncAt: number | null
 }
 
@@ -32,7 +31,6 @@ const emptyCache: PersistedState = {
   alerts: {},
   telemetry: {},
   outbox: [],
-  alertsCursor: null,
   lastSyncAt: null,
 }
 

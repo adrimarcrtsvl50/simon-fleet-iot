@@ -1,6 +1,8 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using SimonFleet.Core.Auth;
 
 namespace SimonFleet.Tests.Integration;
 
@@ -206,11 +208,6 @@ public class PredictiveAlertTests(FleetApiFactory factory)
         var resolved = Assert.Single(all.EnumerateArray());
         Assert.NotEqual(JsonValueKind.Null, resolved.GetProperty("resolvedAt").ValueKind);
 
-        // 7. Sincronización por deltas: «since» devuelve solo lo modificado desde entonces.
-        var future = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddMinutes(1).ToString("O"));
-        var delta = await admin.GetFromJsonAsync<JsonElement>($"/api/alerts?since={future}");
-        Assert.Equal(0, delta.GetArrayLength());
-
         Task Send(object[] readings) => TelemetryIngestionTests.PostBatchAsync(device, new { readings });
 
         async Task<List<JsonElement>> ActiveAlerts() =>
@@ -225,5 +222,38 @@ public class PredictiveAlertTests(FleetApiFactory factory)
         using var response = await admin.PostAsync($"/api/alerts/{Guid.NewGuid()}/ack", null);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Un_token_valido_de_un_usuario_que_ya_no_existe_no_puede_escribir()
+    {
+        // Caso real: se reinicia la base de datos y un navegador conserva la sesión del usuario anterior.
+        await factory.ResetTelemetryAsync();
+        using var device = factory.CreateDeviceClient();
+        using var admin = await factory.CreateClientForAsync(FleetApiFactory.AdminEmail);
+        await TelemetryIngestionTests.PostBatchAsync(device, new
+        {
+            readings = Readings.Series(Truck, Readings.Now(), TimeSpan.FromMinutes(20), endFuel: 30, rateLph: 40),
+        });
+        var alerts = await admin.GetFromJsonAsync<JsonElement>("/api/alerts?activeOnly=true");
+        var alertId = alerts[0].GetProperty("id").GetGuid();
+
+        var orphanToken = new JwtService(new JwtOptions { Secret = FleetApiFactory.JwtSecret }, TimeProvider.System)
+            .CreateToken(Guid.NewGuid().ToString(), FleetApiFactory.AdminEmail, Roles.Admin).Token;
+        using var orphan = factory.CreateClient();
+        orphan.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", orphanToken);
+
+        using var ack = await orphan.PostAsync($"/api/alerts/{alertId}/ack", null);
+        using var push = await orphan.PostAsJsonAsync("/api/push-tokens", new { token = "ExponentPushToken[abcdefghij0123456789]" });
+        using var read = await orphan.GetAsync("/api/vehicles");
+
+        // 401 (vuelve a iniciar sesión), no un error 500 por integridad referencial.
+        Assert.Equal(HttpStatusCode.Unauthorized, ack.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, push.StatusCode);
+        // Las lecturas siguen aceptando el token hasta que expire: es el margen asumido de un JWT sin estado.
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+
+        var after = await admin.GetFromJsonAsync<JsonElement>("/api/alerts?activeOnly=true");
+        Assert.Equal(JsonValueKind.Null, after[0].GetProperty("acknowledgedAt").ValueKind);
     }
 }

@@ -32,26 +32,57 @@ function withLatestReadings(
   return next
 }
 
+/** Reemplaza la flota local por la del servidor, incluida la telemetría de vehículos que ya no existen. */
 export async function syncVehicles(): Promise<void> {
   const vehicles = await api.vehicles()
+  const currentIds = new Set(vehicles.map((vehicle) => vehicle.id))
 
-  fleetStore.set((current) => ({
-    vehicles: Object.fromEntries(vehicles.map((vehicle) => [vehicle.id, vehicle])),
-    telemetry: withLatestReadings(current.telemetry, vehicles),
-    lastSyncAt: Date.now(),
-  }))
+  fleetStore.set((current) => {
+    const known = Object.fromEntries(
+      Object.entries(current.telemetry).filter(([vehicleId]) => currentIds.has(vehicleId)),
+    )
+    return {
+      vehicles: Object.fromEntries(vehicles.map((vehicle) => [vehicle.id, vehicle])),
+      telemetry: withLatestReadings(known, vehicles),
+      lastSyncAt: Date.now(),
+    }
+  })
 }
 
-/** Por deltas: solo pide lo modificado desde el cursor (una fecha del servidor, no del teléfono). */
-export async function syncAlerts(): Promise<void> {
-  const cursor = fleetStore.get().alertsCursor
-  const alerts = await api.alerts(cursor)
-  if (alerts.length === 0) return
+/** Momento (reloj local) en que llegó en vivo cada alerta; solo importa mientras hay una descarga en curso. */
+const liveAlertReceivedAt = new Map<string, number>()
 
-  fleetStore.set((current) => ({
-    alerts: { ...current.alerts, ...Object.fromEntries(alerts.map((alert) => [alert.id, alert])) },
-    alertsCursor: alerts.reduce((max, alert) => (alert.updatedAt > max ? alert.updatedAt : max), cursor ?? ''),
-  }))
+/**
+ * Reconcilia las alertas locales con una **instantánea** del servidor: lo que el servidor ya no
+ * tiene se borra de la caché. Pedir solo «lo nuevo» no bastaba: si una alerta desaparecía en el
+ * servidor (base de datos restaurada o reiniciada), el teléfono la conservaba para siempre.
+ *
+ * La instantánea y los mensajes en vivo pueden cruzarse, así que no se borra una alerta que llegó
+ * por WebSocket después de pedirla, ni se sobrescribe una versión local más reciente.
+ */
+export async function syncAlerts(): Promise<void> {
+  const requestedAt = Date.now()
+  const snapshot = await api.alerts()
+
+  fleetStore.set((current) => {
+    const next: Record<string, Alert> = {}
+
+    for (const alert of snapshot) {
+      const local = current.alerts[alert.id]
+      const localIsNewer = local && Date.parse(local.updatedAt) > Date.parse(alert.updatedAt)
+      next[alert.id] = localIsNewer ? local : alert
+    }
+    for (const [id, alert] of Object.entries(current.alerts)) {
+      if (!(id in next) && (liveAlertReceivedAt.get(id) ?? 0) >= requestedAt) next[id] = alert
+    }
+
+    return { alerts: next }
+  })
+
+  // Lo recibido antes de esta descarga ya está cubierto por la instantánea.
+  for (const [id, receivedAt] of liveAlertReceivedAt) {
+    if (receivedAt < requestedAt) liveAlertReceivedAt.delete(id)
+  }
 }
 
 export async function syncHistory(vehicleId: string, rangeMs: number): Promise<void> {
@@ -91,6 +122,7 @@ export function applyServerMessage(message: ServerMessage): void {
     }))
   } else if (message.type === 'alert') {
     const { alert } = message
+    liveAlertReceivedAt.set(alert.id, Date.now())
     fleetStore.set((current) => ({ alerts: { ...current.alerts, [alert.id]: alert } }))
   }
 }
