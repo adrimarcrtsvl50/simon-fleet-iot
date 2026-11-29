@@ -100,10 +100,17 @@ Escanea el código QR con Expo Go (Android) o con la cámara (iOS). Los usuarios
 demo web.
 
 - **Dirección de la API.** La app usa sola la IP del equipo que ejecuta `expo start`, con el puerto
-  5080. Para indicar otra: `EXPO_PUBLIC_API_URL=http://192.168.1.50:5080 npx expo start`.
+  5080. Para indicar otra, define `EXPO_PUBLIC_API_URL` antes de arrancar:
+  `EXPO_PUBLIC_API_URL=http://192.168.1.50:5080 npx expo start` (bash) o
+  `$env:EXPO_PUBLIC_API_URL="http://192.168.1.50:5080"; npx expo start` (PowerShell).
 - **Si no conecta**, el cortafuegos de Windows suele estar bloqueando el puerto 5080: permite el
   acceso a Docker en redes privadas.
-- **Emulador de Android.** Usa `EXPO_PUBLIC_API_URL=http://10.0.2.2:5080`.
+- **Emulador de Android.** `npx expo start --android` abre la app en el emulador y no hace falta
+  configurar nada más. `http://10.0.2.2:5080` también sirve como dirección de la API.
+- **Android 17 o superior.** Al iniciar sesión por primera vez, Android pregunta si la app puede
+  conectarse a **dispositivos cercanos**: responde *Permitir*. La API de la demo está en tu red local
+  y, sin ese permiso, Android descarta la conexión sin dar error. Si lo denegaste, actívalo en
+  Ajustes → Apps → Expo Go → Permisos → Dispositivos cercanos.
 - **Offline.** Activa el modo avión: la flota, los gráficos y las alertas siguen visibles; lo que
   reconozcas queda pendiente y se envía al volver la conexión.
 - **Notificaciones.** En Expo Go llegan como notificación local cuando la app recibe la alerta. El

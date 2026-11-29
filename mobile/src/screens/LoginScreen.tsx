@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
-import { ApiError, NetworkError } from '../api/client'
+import { ApiError, LocalNetworkBlockedError, NetworkError } from '../api/client'
 import { useAuth } from '../auth/AuthProvider'
 import { API_URL, colors } from '../config'
 
 function describe(error: unknown): string {
+  if (error instanceof LocalNetworkBlockedError) {
+    return `Android no deja a la app llegar al servidor (${API_URL}) porque está en tu red local. Activa el permiso «Dispositivos cercanos» de la app en los ajustes de Android y vuelve a intentarlo.`
+  }
   if (error instanceof NetworkError) {
     return `No hay conexión con el servidor (${API_URL}). Para iniciar sesión necesitas estar en línea.`
   }

@@ -1,5 +1,6 @@
 import { sessionStore } from '../auth/session'
 import { API_URL } from '../config'
+import { ensureLocalNetworkAccess } from '../lib/localNetwork'
 import type { Alert, Reading, Session, Vehicle } from '../types'
 
 /** El servidor respondió con un error (4xx / 5xx). */
@@ -20,9 +21,17 @@ export class ApiError extends Error {
 
 /** No se pudo hablar con el servidor: sin red, servidor caído o tiempo de espera agotado. */
 export class NetworkError extends Error {
-  constructor() {
-    super('No hay conexión con el servidor.')
+  constructor(message = 'No hay conexión con el servidor.') {
+    super(message)
     this.name = 'NetworkError'
+  }
+}
+
+/** El servidor está en la red local y Android no deja llegar a ella sin el permiso del usuario. */
+export class LocalNetworkBlockedError extends NetworkError {
+  constructor() {
+    super('Android bloquea el acceso a la red local.')
+    this.name = 'LocalNetworkBlockedError'
   }
 }
 
@@ -48,6 +57,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const token = authenticated ? (sessionStore.get()?.accessToken ?? null) : null
   if (token) headers.authorization = `Bearer ${token}`
 
+  // Antes de arrancar el reloj: el usuario puede tardar en responder al diálogo del permiso.
+  const localNetworkAllowed = await ensureLocalNetworkAccess(API_URL)
+
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
 
@@ -60,7 +72,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       signal: controller.signal,
     })
   } catch {
-    throw new NetworkError()
+    throw localNetworkAllowed ? new NetworkError() : new LocalNetworkBlockedError()
   } finally {
     clearTimeout(timeout)
   }

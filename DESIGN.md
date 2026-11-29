@@ -268,9 +268,24 @@ piezas equivalentes de la plataforma:
 
 **Limitación honesta:** desde el SDK 53, Expo Go ya no admite push remoto en Android; requiere un
 *development build* con un proyecto EAS. Por eso en Expo Go se ve el camino 2. El camino 1 está
-implementado en ambos extremos, pero **no se pudo probar de punta a punta** en este entorno: la app
-se verificó con comprobación de tipos, tests de la lógica de sincronización y la compilación del
-bundle de Android, no en un dispositivo físico.
+implementado en ambos extremos, pero **no se pudo probar de punta a punta** en este entorno. La app
+se verificó con comprobación de tipos, tests y, en un emulador con Android 17 y Expo Go, el inicio
+de sesión, el mapa, el detalle con gráficos y las alertas con datos en vivo. No se probó en un
+dispositivo físico, ni el modo sin conexión o las notificaciones en el emulador.
+
+**Permiso de red local (Android 17).** Desde Android 17 el permiso de internet ya no alcanza para
+hablar con equipos de la red local: hace falta `ACCESS_LOCAL_NETWORK`, que el usuario concede en un
+diálogo. Sin él la conexión no se rechaza, simplemente nunca recibe respuesta, y la app parecería
+estar sin red. Como la API de la demo vive en la red local, el cliente HTTP pide ese permiso antes
+de la primera petición (`lib/localNetwork.ts`), solo si la dirección de la API es privada. Dos
+detalles que salieron al probarlo en el emulador:
+
+- En Expo Go la respuesta del diálogo no vuelve a JavaScript, así que no se espera esa promesa a
+  ciegas: el diálogo también se da por cerrado cuando la app regresa a primer plano, y después se
+  consulta el permiso real.
+- Si el permiso se deniega, la petición se intenta igualmente (qué es «red local» lo decide Android
+  según la red del dispositivo) y, si falla, el mensaje explica el permiso en lugar de un genérico
+  «sin conexión».
 
 **Trade-off — lógica duplicada.** Tipos, cliente WebSocket, muestreo y formato existen en `frontend/`
 y en `mobile/`. Un paquete compartido evitaría la duplicación a cambio de configurar un monorepo
@@ -294,7 +309,7 @@ y en `mobile/`. Un paquete compartido evitaría la duplicación a cambio de conf
 | Dominio (91 tests) | JWT (firma alterada, `alg: none`, expiración…), hash, predicción, histéresis, máscara, validación, simulador | xUnit sin dependencias, reloj falso |
 | API (23 tests) | Login, roles, ingesta idempotente, ciclo completo de una alerta, sesiones huérfanas, WebSocket por rol | API real en memoria + **PostgreSQL real** (Testcontainers) |
 | Web (51 tests) | Outbox, reconciliación de la caché, cliente WebSocket, rutas protegidas, sesión | Vitest, `fake-indexeddb`, WebSocket simulado |
-| Móvil (10 tests) | Outbox, persistencia tras reinicio, reconciliación de la caché, telemetría | Jest (`jest-expo`) con AsyncStorage simulado |
+| Móvil (28 tests) | Outbox, persistencia tras reinicio, reconciliación de la caché, telemetría, permiso de red local | Jest (`jest-expo`) con AsyncStorage simulado |
 
 Dos tests merecen mención: uno comprueba que **la configuración real de la demo** dispara la
 alerta entre 1 y 5 minutos tras arrancar, y otro que los vehículos del simulador coinciden con los
