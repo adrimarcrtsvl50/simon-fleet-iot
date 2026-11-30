@@ -127,6 +127,13 @@ npm run lint
 npm run typecheck
 ```
 
+Cobertura de la web. La tabla es la misma que muestra Jasmine en Angular: `% Stmts`, `% Branch`, `% Funcs` y `% Lines`. La fila `All files` es el total. Hay que ejecutarlo dentro de `frontend`:
+
+```bash
+cd frontend
+npx vitest run --coverage
+```
+
 Móvil, 28 tests. Archivos en [`mobile/src/sync/fleetSync.test.ts`](mobile/src/sync/fleetSync.test.ts) y [`mobile/src/lib/localNetwork.test.ts`](mobile/src/lib/localNetwork.test.ts):
 
 ```bash
