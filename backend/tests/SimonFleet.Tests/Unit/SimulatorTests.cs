@@ -68,7 +68,7 @@ public class VehicleSimulationTests
             Assert.InRange(reading.SpeedKmh, 0, 60);
             Assert.InRange(reading.TemperatureC, 80, 100);
         });
-        Assert.Contains(readings, reading => reading.SpeedKmh == 0);
+        Assert.Contains(readings, reading => reading.SpeedKmh <= 0);
         Assert.True(readings.Select(reading => reading.Latitude).Distinct().Count() > 100);
     }
 

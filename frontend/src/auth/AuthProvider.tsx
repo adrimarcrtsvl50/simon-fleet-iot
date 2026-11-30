@@ -18,7 +18,7 @@ function initialSession(): Session | null {
   return stored
 }
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [session, setSession] = useState<Session | null>(initialSession)
   const [sessionExpired, setSessionExpired] = useState(false)
 

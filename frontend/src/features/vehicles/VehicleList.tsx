@@ -9,7 +9,7 @@ interface VehicleListProps {
   onSelect: (vehicleId: string) => void
 }
 
-export function VehicleList({ vehicles, selectedId, now, onSelect }: VehicleListProps) {
+export function VehicleList({ vehicles, selectedId, now, onSelect }: Readonly<VehicleListProps>) {
   if (vehicles.length === 0) {
     return (
       <div className="empty">
@@ -42,7 +42,7 @@ interface VehicleCardProps {
   onSelect: () => void
 }
 
-function VehicleCard({ vehicle, selected, now, onSelect }: VehicleCardProps) {
+function VehicleCard({ vehicle, selected, now, onSelect }: Readonly<VehicleCardProps>) {
   const reading = vehicle.lastReading
   const prediction = vehicle.prediction
   const fuelPercent = reading ? Math.min(100, (reading.fuelLiters / vehicle.tankCapacityLiters) * 100) : 0

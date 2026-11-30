@@ -173,7 +173,7 @@ describe('sincronización con el servidor', () => {
       }),
     })
 
-    expect((await db.vehicles.get('vehicle-1'))?.lastReading?.fuelLiters).toBe(34.9)
+    expect((await db.vehicles.get('vehicle-1'))?.lastReading?.fuelLiters).toBeCloseTo(34.9)
     expect(await db.telemetry.count()).toBe(2)
   })
 

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { ApiError, NetworkError } from '../api/client'
 import { useAuth } from '../auth/useAuth'
@@ -26,7 +26,7 @@ export function LoginPage() {
 
   if (session) return <Navigate to="/" replace />
 
-  const handleSubmit = async (event: FormEvent) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError(null)
     setSubmitting(true)
@@ -34,8 +34,8 @@ export function LoginPage() {
       await login(email, password)
       const from = (location.state as { from?: string } | null)?.from
       navigate(from ?? '/', { replace: true })
-    } catch (cause) {
-      setError(describe(cause))
+    } catch (loginError) {
+      setError(describe(loginError))
       setSubmitting(false)
     }
   }

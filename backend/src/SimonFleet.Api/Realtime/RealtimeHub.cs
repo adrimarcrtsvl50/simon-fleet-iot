@@ -210,7 +210,7 @@ public sealed class RealtimeHub : IRealtimePublisher
                 return null;
             }
 
-            message.Write(buffer, 0, result.Count);
+            await message.WriteAsync(buffer.AsMemory(0, result.Count), cancellationToken);
             if (message.Length > MaxInboundMessageBytes)
             {
                 return null;

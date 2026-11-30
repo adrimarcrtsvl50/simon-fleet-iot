@@ -12,12 +12,13 @@ const LABEL: Record<ConnectionLevel, string> = {
 export function ConnectionBadge() {
   const connection = useConnection()
   const pending = usePendingCount()
-  const now = useNow(5_000)
+  const now = useNow(5000)
   const level = connectionLevel(connection)
 
+  const pendingLabel = pending === 1 ? 'cambio pendiente' : 'cambios pendientes'
   const details = [
     connection.lastSyncAt ? `Datos de ${formatAgo(connection.lastSyncAt, now)}` : 'Sin datos todavía',
-    pending > 0 ? `${pending} ${pending === 1 ? 'cambio pendiente' : 'cambios pendientes'}` : null,
+    pending > 0 ? `${pending} ${pendingLabel}` : null,
   ].filter(Boolean)
 
   return (

@@ -40,7 +40,7 @@ public static class AlertEndpoints
 
     public static IEndpointRouteBuilder MapAlertEndpoints(this IEndpointRouteBuilder app)
     {
-        // Todo el grupo exige rol admin: un usuario normal recibe 403 aunque conozca la URL.
+        // El grupo entero exige rol admin: un usuario normal recibe 403 aunque conozca la URL.
         var group = app.MapGroup("/api/alerts").WithTags("Alertas").RequireAuthorization(Policies.AdminOnly);
 
         group.MapGet("/", ListAsync)

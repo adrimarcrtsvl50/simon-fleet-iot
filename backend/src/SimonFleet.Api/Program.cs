@@ -41,6 +41,3 @@ app.MapRealtimeEndpoint();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();
-
-/// <summary>Punto de entrada. Se declara parcial para que los tests de integración puedan arrancar la API.</summary>
-public partial class Program;

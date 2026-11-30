@@ -74,12 +74,19 @@ public sealed class FuelPredictor
 
         // 4. Autonomía y clasificación.
         var autonomyHours = latest.FuelLiters / consumptionRate;
-        var status = autonomyHours < _options.CriticalThresholdHours ? FuelStatus.Critical
-            : autonomyHours < _options.AlertThresholdHours ? FuelStatus.Warning
-            : FuelStatus.Normal;
-
         return new FuelPrediction(
-            status, latest.FuelLiters, consumptionRate, autonomyHours, refuelDetected, window.Length);
+            Classify(autonomyHours), latest.FuelLiters, consumptionRate, autonomyHours, refuelDetected, window.Length);
+    }
+
+    /// <summary>Crítico por debajo del umbral crítico, advertencia por debajo del de alerta, normal en el resto.</summary>
+    private FuelStatus Classify(double autonomyHours)
+    {
+        if (autonomyHours < _options.CriticalThresholdHours)
+        {
+            return FuelStatus.Critical;
+        }
+
+        return autonomyHours < _options.AlertThresholdHours ? FuelStatus.Warning : FuelStatus.Normal;
     }
 
     /// <summary>Pendiente (litros por hora) de la recta de mínimos cuadrados sobre las lecturas.</summary>

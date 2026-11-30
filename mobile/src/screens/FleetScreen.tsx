@@ -13,14 +13,14 @@ type Props = NativeStackScreenProps<FleetStackParams, 'Fleet'>
 
 const PIN_COLOR = { warning: colors.warning, critical: colors.critical } as const
 
-/** Mapa en vivo y lista de vehículos. Todo se lee del almacén local, haya o no conexión. */
-export function FleetScreen({ navigation }: Props) {
+/** Mapa en vivo y lista de vehículos. Los datos se leen siempre del almacén local, haya o no conexión. */
+export function FleetScreen({ navigation }: Readonly<Props>) {
   const stored = useFleet((state) => state.vehicles)
   const vehicles = useMemo(
     () => Object.values(stored).sort((a, b) => a.name.localeCompare(b.name, 'es')),
     [stored],
   )
-  const now = useNow(5_000)
+  const now = useNow(5000)
   const open = (vehicle: Vehicle) => navigation.navigate('Vehicle', { vehicleId: vehicle.id, name: vehicle.name })
 
   return (
@@ -34,13 +34,14 @@ export function FleetScreen({ navigation }: Props) {
 
           const status = vehicle.prediction?.status
           const atRisk = status === 'warning' || status === 'critical'
+          const fuelLevel = status === 'critical' ? 'crítico' : 'bajo'
           return (
             <Marker
               key={vehicle.id}
               coordinate={{ latitude: reading.latitude, longitude: reading.longitude }}
               title={vehicle.name}
               // El riesgo va en color y también en el texto del marcador.
-              description={atRisk ? `Combustible ${status === 'critical' ? 'crítico' : 'bajo'} · ${vehicle.plate}` : vehicle.plate}
+              description={atRisk ? `Combustible ${fuelLevel} · ${vehicle.plate}` : vehicle.plate}
               pinColor={atRisk ? PIN_COLOR[status] : colors.accent}
               onCalloutPress={() => open(vehicle)}
             />
@@ -61,7 +62,7 @@ export function FleetScreen({ navigation }: Props) {
   )
 }
 
-function VehicleRow({ vehicle, now, onPress }: { vehicle: Vehicle; now: number; onPress: () => void }) {
+function VehicleRow({ vehicle, now, onPress }: Readonly<{ vehicle: Vehicle; now: number; onPress: () => void }>) {
   const reading = vehicle.lastReading
   const prediction = vehicle.prediction
   const fuelPercent = reading ? (reading.fuelLiters / vehicle.tankCapacityLiters) * 100 : 0

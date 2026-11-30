@@ -19,6 +19,9 @@ const HEIGHT = 170
 const PADDING = { top: 8, right: 10, bottom: 22, left: 36 }
 const GRID_LINES = 4
 
+/** Alineación de las tres marcas del eje X (inicio, mitad y fin) para que no se salgan del gráfico. */
+const TICK_ANCHORS = ['start', 'middle', 'end'] as const
+
 /** Redondea el máximo hacia arriba a un número «limpio» para que las marcas del eje sean legibles. */
 function niceCeil(value: number): number {
   if (value <= 0) return 1
@@ -31,7 +34,7 @@ function niceCeil(value: number): number {
  * Gráfico de área de una sola serie, dibujado con SVG. Mismas reglas que en la web: sin leyenda
  * (el título dice qué se muestra), eje Y desde cero, rejilla discreta y línea de 2 px.
  */
-export function LineChart({ title, subtitle, color, points, from, to, yMax }: LineChartProps) {
+export function LineChart({ title, subtitle, color, points, from, to, yMax }: Readonly<LineChartProps>) {
   const [width, setWidth] = useState(0)
   const plotWidth = Math.max(0, width - PADDING.left - PADDING.right)
   const plotHeight = HEIGHT - PADDING.top - PADDING.bottom
@@ -42,9 +45,10 @@ export function LineChart({ title, subtitle, color, points, from, to, yMax }: Li
   const baseline = PADDING.top + plotHeight
 
   const line = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${x(point.t).toFixed(1)},${y(point.value).toFixed(1)}`).join(' ')
+  const last = points.at(-1)
   const area =
-    points.length > 1
-      ? `${line} L${x(points[points.length - 1].t).toFixed(1)},${baseline} L${x(points[0].t).toFixed(1)},${baseline} Z`
+    last && points.length > 1
+      ? `${line} L${x(last.t).toFixed(1)},${baseline} L${x(points[0].t).toFixed(1)},${baseline} Z`
       : ''
 
   return (
@@ -90,7 +94,7 @@ export function LineChart({ title, subtitle, color, points, from, to, yMax }: Li
               y={HEIGHT - 5}
               fontSize={11}
               fill={colors.muted}
-              textAnchor={index === 0 ? 'start' : index === 2 ? 'end' : 'middle'}
+              textAnchor={TICK_ANCHORS[index]}
             >
               {formatTime(tick)}
             </SvgText>

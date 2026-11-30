@@ -7,9 +7,15 @@ const API_PORT = 5080
  *  1. si existe `EXPO_PUBLIC_API_URL`, manda esa;
  *  2. si no, se usa la IP del equipo que sirve la app en desarrollo, que Expo ya conoce.
  */
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length
+  while (end > 0 && url[end - 1] === '/') end--
+  return url.slice(0, end)
+}
+
 function resolveApiUrl(): string {
   const configured = process.env.EXPO_PUBLIC_API_URL
-  if (configured) return configured.replace(/\/+$/, '')
+  if (configured) return withoutTrailingSlashes(configured)
 
   const devHost = Constants.expoConfig?.hostUri?.split(':')[0]
   return `http://${devHost ?? 'localhost'}:${API_PORT}`

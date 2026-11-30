@@ -16,7 +16,14 @@ interface ReactNativeMock {
   AppState: { addEventListener: jest.Mock }
 }
 
-const LOCAL_API = 'http://10.0.2.2:5080'
+/** Dirección de la API en un equipo dado. En la red local la demo se sirve sin TLS. */
+const apiAt = (host: string, scheme = 'http') => `${scheme}://${host}:5080`
+
+// Direcciones de ejemplo: son los datos de la prueba, no destinos reales (por eso NOSONAR).
+const LOCAL_HOSTS = ['10.0.2.2', '192.168.1.50', '172.16.0.4', '172.31.255.1', '169.254.10.1', 'mi-equipo.local'] // NOSONAR
+const OTHER_HOSTS = ['api.simonfleet.co', 'localhost', '127.0.0.1', '172.32.0.1', '8.8.8.8', '10.example.com'] // NOSONAR
+
+const LOCAL_API = apiAt(LOCAL_HOSTS[0])
 const NEVER = new Promise<never>(() => {})
 
 /** El módulo recuerda si ya preguntó en este arranque: cada prueba parte de una copia nueva. */
@@ -42,27 +49,19 @@ afterEach(() => jest.useRealTimers())
 describe('isLocalNetworkUrl', () => {
   const { isLocalNetworkUrl } = load()
 
-  it.each([
-    'http://10.0.2.2:5080',
-    'http://192.168.1.50:5080',
-    'http://172.16.0.4:5080',
-    'http://172.31.255.1',
-    'ws://169.254.10.1:5080/ws',
-    'http://mi-equipo.local:5080',
-  ])('reconoce %s como red local', (url) => {
-    expect(isLocalNetworkUrl(url)).toBe(true)
+  it.each(LOCAL_HOSTS)('reconoce %s como red local', (host) => {
+    expect(isLocalNetworkUrl(apiAt(host))).toBe(true)
+    expect(isLocalNetworkUrl(apiAt(host, 'ws'))).toBe(true)
   })
 
-  it.each([
-    'https://api.simonfleet.co',
-    'http://localhost:5080',
-    'http://127.0.0.1:5080',
-    'http://172.32.0.1:5080',
-    'http://8.8.8.8',
-    'https://10.example.com',
-    'no es una url',
-  ])('no trata %s como red local', (url) => {
-    expect(isLocalNetworkUrl(url)).toBe(false)
+  it.each(OTHER_HOSTS)('no trata %s como red local', (host) => {
+    expect(isLocalNetworkUrl(apiAt(host))).toBe(false)
+    expect(isLocalNetworkUrl(apiAt(host, 'https'))).toBe(false)
+  })
+
+  it('descarta lo que no es una URL', () => {
+    expect(isLocalNetworkUrl('no es una url')).toBe(false)
+    expect(isLocalNetworkUrl(`${LOCAL_HOSTS[0]}:5080`)).toBe(false)
   })
 })
 
@@ -138,9 +137,9 @@ describe('ensureLocalNetworkAccess', () => {
     let answer: boolean | undefined
     void ensureLocalNetworkAccess(LOCAL_API).then((granted) => (answer = granted))
 
-    await jest.advanceTimersByTimeAsync(1_000)
+    await jest.advanceTimersByTimeAsync(1000)
     expect(answer).toBeUndefined()
-    await jest.advanceTimersByTimeAsync(1_000)
+    await jest.advanceTimersByTimeAsync(1000)
     expect(answer).toBe(false)
   })
 })

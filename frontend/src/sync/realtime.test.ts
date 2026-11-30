@@ -5,7 +5,7 @@ import { RealtimeClient, reconnectDelay, type RealtimeHandlers } from './realtim
 
 /** Sustituto mínimo de WebSocket que el test controla a mano. */
 class FakeSocket {
-  static instances: FakeSocket[] = []
+  static readonly instances: FakeSocket[] = []
 
   sent: string[] = []
   readyState = 0
@@ -46,30 +46,31 @@ function setup() {
     onUnauthorized: vi.fn(),
   } satisfies RealtimeHandlers
 
-  const client = new RealtimeClient('ws://test/ws', handlers, () => new FakeSocket() as unknown as WebSocket)
+  const client = new RealtimeClient('wss://test/ws', handlers, () => new FakeSocket() as unknown as WebSocket)
   return { client, handlers, statuses, socket: () => FakeSocket.instances.at(-1)! }
 }
 
+/** Sin azar: el reintento espera siempre el máximo de su intervalo. */
+const noJitter = () => 1
+
 describe('espera entre reintentos', () => {
   it('crece de forma exponencial y se limita a 30 segundos', () => {
-    const noJitter = () => 1
-
-    expect(reconnectDelay(0, noJitter)).toBe(1_000)
-    expect(reconnectDelay(1, noJitter)).toBe(2_000)
-    expect(reconnectDelay(3, noJitter)).toBe(8_000)
+    expect(reconnectDelay(0, noJitter)).toBe(1000)
+    expect(reconnectDelay(1, noJitter)).toBe(2000)
+    expect(reconnectDelay(3, noJitter)).toBe(8000)
     expect(reconnectDelay(10, noJitter)).toBe(30_000)
   })
 
   it('incluye un componente aleatorio entre la mitad y el total', () => {
-    expect(reconnectDelay(2, () => 0)).toBe(2_000)
-    expect(reconnectDelay(2, () => 1)).toBe(4_000)
+    expect(reconnectDelay(2, () => 0)).toBe(2000)
+    expect(reconnectDelay(2, () => 1)).toBe(4000)
   })
 })
 
 describe('cliente WebSocket', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    FakeSocket.instances = []
+    FakeSocket.instances.length = 0
   })
 
   afterEach(() => {
@@ -120,7 +121,7 @@ describe('cliente WebSocket', () => {
     expect(statuses.at(-1)).toBe('closed')
     expect(FakeSocket.instances).toHaveLength(1)
 
-    vi.advanceTimersByTime(1_000)
+    vi.advanceTimersByTime(1000)
     expect(FakeSocket.instances).toHaveLength(2)
     expect(statuses.at(-1)).toBe('connecting')
   })

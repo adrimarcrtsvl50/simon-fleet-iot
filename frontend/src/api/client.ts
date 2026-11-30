@@ -60,8 +60,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
-  } catch (cause) {
-    throw new NetworkError(cause)
+  } catch (error) {
+    throw new NetworkError(error)
   }
 
   // Solo cuenta como sesión caducada si el token rechazado sigue siendo el vigente: una respuesta

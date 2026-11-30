@@ -18,7 +18,7 @@ const RANGES = [
 
 const CHART_MAX_POINTS = 240
 
-export function VehicleDetail({ vehicle }: { vehicle: Vehicle }) {
+export function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
   const [rangeIndex, setRangeIndex] = useState(0)
   const [showTable, setShowTable] = useState(false)
   const range = RANGES[rangeIndex]
@@ -145,7 +145,7 @@ export function VehicleDetail({ vehicle }: { vehicle: Vehicle }) {
   )
 }
 
-function Tile({ label, value, unit }: { label: string; value: string; unit?: string }) {
+function Tile({ label, value, unit }: Readonly<{ label: string; value: string; unit?: string }>) {
   return (
     <div className="tile">
       <div className="tile__label">{label}</div>

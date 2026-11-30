@@ -26,7 +26,7 @@ interface MarkerEntry {
  * Mapa en vivo. MapLibre gestiona su propio DOM, así que React solo monta el contenedor y este
  * componente sincroniza los marcadores a mano cada vez que cambia la flota.
  */
-export function FleetMap({ vehicles, selectedId, onSelect }: FleetMapProps) {
+export function FleetMap({ vehicles, selectedId, onSelect }: Readonly<FleetMapProps>) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const markersRef = useRef(new Map<string, MarkerEntry>())
@@ -70,28 +70,15 @@ export function FleetMap({ vehicles, selectedId, onSelect }: FleetMapProps) {
     const located = vehicles.filter((vehicle) => vehicle.lastReading)
 
     for (const vehicle of located) {
-      const reading = vehicle.lastReading!
       let entry = markers.get(vehicle.id)
-
-      if (!entry) {
-        entry = createMarker(() => onSelectRef.current(vehicle.id))
-        entry.marker.setLngLat([reading.longitude, reading.latitude]).addTo(map)
-        markers.set(vehicle.id, entry)
+      if (entry) {
+        entry.marker.setLngLat(positionOf(vehicle))
       } else {
-        entry.marker.setLngLat([reading.longitude, reading.latitude])
+        entry = createMarker(() => onSelectRef.current(vehicle.id))
+        entry.marker.setLngLat(positionOf(vehicle)).addTo(map)
+        markers.set(vehicle.id, entry)
       }
-
-      // El estado se comunica con color, símbolo y texto accesible: nunca solo con color.
-      const status = vehicle.prediction?.status
-      const atRisk = status === 'warning' || status === 'critical'
-      entry.element.dataset.status = atRisk ? status : 'normal'
-      entry.element.dataset.selected = String(vehicle.id === selectedId)
-      entry.dot.textContent = atRisk ? '!' : ''
-      entry.label.textContent = vehicle.name
-      entry.element.setAttribute(
-        'aria-label',
-        atRisk ? `${vehicle.name}, combustible ${status === 'critical' ? 'crítico' : 'bajo'}` : vehicle.name,
-      )
+      paintMarker(entry, vehicle, vehicle.id === selectedId)
     }
 
     for (const [vehicleId, entry] of markers) {
@@ -104,7 +91,7 @@ export function FleetMap({ vehicles, selectedId, onSelect }: FleetMapProps) {
     // Encuadra la flota una sola vez; después se respeta la vista que elija el usuario.
     if (!hasFittedRef.current && located.length > 0) {
       const bounds = new LngLatBounds()
-      located.forEach((vehicle) => bounds.extend([vehicle.lastReading!.longitude, vehicle.lastReading!.latitude]))
+      located.forEach((vehicle) => bounds.extend(positionOf(vehicle)))
       map.fitBounds(bounds, { padding: 70, maxZoom: 13, animate: false })
       hasFittedRef.current = true
     }
@@ -117,6 +104,25 @@ export function FleetMap({ vehicles, selectedId, onSelect }: FleetMapProps) {
   }, [selectedId])
 
   return <div ref={containerRef} className="map" role="region" aria-label="Mapa de la flota en vivo" />
+}
+
+/** Posición `[longitud, latitud]` de un vehículo que ya reportó alguna lectura. */
+function positionOf(vehicle: Vehicle): [number, number] {
+  const reading = vehicle.lastReading!
+  return [reading.longitude, reading.latitude]
+}
+
+/** El estado se comunica con color, símbolo y texto accesible: nunca solo con color. */
+function paintMarker(entry: MarkerEntry, vehicle: Vehicle, selected: boolean): void {
+  const status = vehicle.prediction?.status
+  const atRisk = status === 'warning' || status === 'critical'
+  const fuelLevel = status === 'critical' ? 'crítico' : 'bajo'
+
+  entry.element.dataset.status = atRisk ? status : 'normal'
+  entry.element.dataset.selected = String(selected)
+  entry.dot.textContent = atRisk ? '!' : ''
+  entry.label.textContent = vehicle.name
+  entry.element.setAttribute('aria-label', atRisk ? `${vehicle.name}, combustible ${fuelLevel}` : vehicle.name)
 }
 
 function createMarker(onClick: () => void): MarkerEntry {

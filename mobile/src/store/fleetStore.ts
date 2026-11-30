@@ -23,7 +23,7 @@ export interface FleetState extends PersistedState {
 const STORAGE_KEY = 'simonfleet.cache.v1'
 const SAVE_DEBOUNCE_MS = 400
 const TELEMETRY_RETENTION_MS = 25 * 60 * 60 * 1000
-const TELEMETRY_MAX_POINTS = 1_500
+const TELEMETRY_MAX_POINTS = 1500
 
 const emptyCache: PersistedState = {
   ownerUserId: null,
@@ -79,7 +79,9 @@ export const fleetStore = {
   /** Escribe ya en disco (sin esperar al temporizador). */
   async flush(): Promise<void> {
     clearTimeout(saveTimer)
-    const { hydrated: _hydrated, online: _online, realtime: _realtime, ...persisted } = state
+    // Solo lo persistente: el estado de la conexión se recalcula en cada arranque.
+    const { ownerUserId, vehicles, alerts, telemetry, outbox, lastSyncAt } = state
+    const persisted: PersistedState = { ownerUserId, vehicles, alerts, telemetry, outbox, lastSyncAt }
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(persisted))
   },
 

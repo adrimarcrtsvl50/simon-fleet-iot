@@ -20,7 +20,7 @@ const RANGES = [
 
 const CHART_MAX_POINTS = 120
 
-export function VehicleScreen({ route }: Props) {
+export function VehicleScreen({ route }: Readonly<Props>) {
   const { vehicleId } = route.params
   const vehicle = useFleet((state) => state.vehicles[vehicleId])
   const stored = useFleet((state) => state.telemetry[vehicleId])
@@ -107,7 +107,7 @@ export function VehicleScreen({ route }: Props) {
   )
 }
 
-function Tile({ label, value, unit }: { label: string; value: string; unit?: string }) {
+function Tile({ label, value, unit }: Readonly<{ label: string; value: string; unit?: string }>) {
   return (
     <View style={styles.tile}>
       <Text style={styles.tileLabel}>{label}</Text>

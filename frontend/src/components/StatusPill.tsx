@@ -3,7 +3,7 @@ import type { AlertSeverity, FuelStatus } from '../types'
 import { CheckIcon, ClockIcon, CriticalIcon, WarningIcon } from './Icons'
 
 /** Estado de combustible de un vehículo. Solo se muestra cuando hay riesgo. */
-export function FuelStatusPill({ status }: { status: FuelStatus }) {
+export function FuelStatusPill({ status }: Readonly<{ status: FuelStatus }>) {
   if (status !== 'warning' && status !== 'critical') return null
 
   return (
@@ -14,7 +14,7 @@ export function FuelStatusPill({ status }: { status: FuelStatus }) {
   )
 }
 
-export function SeverityPill({ severity }: { severity: AlertSeverity }) {
+export function SeverityPill({ severity }: Readonly<{ severity: AlertSeverity }>) {
   return (
     <span className="pill" data-tone={severity}>
       {severity === 'critical' ? <CriticalIcon size={14} /> : <WarningIcon size={14} />}
@@ -32,7 +32,7 @@ const ALERT_STATE_LABEL: Record<AlertState, string> = {
   resolved: 'Resuelta',
 }
 
-export function AlertStatePill({ state }: { state: AlertState }) {
+export function AlertStatePill({ state }: Readonly<{ state: AlertState }>) {
   return (
     <span className="pill" data-tone={state === 'acknowledged' || state === 'resolved' ? 'good' : undefined}>
       {state === 'pending' && <ClockIcon size={14} />}

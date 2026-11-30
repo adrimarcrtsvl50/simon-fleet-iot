@@ -22,7 +22,17 @@ const AXIS_TICK = { fill: 'var(--muted)', fontSize: 12 }
  * Gráfico de una sola serie: sin leyenda (el título ya dice qué se muestra), eje Y desde cero,
  * rejilla discreta y un cursor con el valor exacto al pasar el ratón.
  */
-export function HistoryChart({ title, subtitle, unit, color, points, valueKey, from, to, yMax }: HistoryChartProps) {
+export function HistoryChart({
+  title,
+  subtitle,
+  unit,
+  color,
+  points,
+  valueKey,
+  from,
+  to,
+  yMax,
+}: Readonly<HistoryChartProps>) {
   return (
     <section className="chart" aria-label={title}>
       <h3 className="chart__title">

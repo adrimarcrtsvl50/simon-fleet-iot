@@ -52,8 +52,14 @@ export function AlertsScreen() {
   )
 }
 
-function AlertCard({ alert, state }: { alert: Alert; state: AlertState }) {
-  const accent = state === 'resolved' ? colors.hairline : alert.severity === 'critical' ? colors.critical : colors.warning
+/** Color del borde: apagado si ya se resolvió; si no, según la gravedad. */
+function accentColor(alert: Alert, state: AlertState): string {
+  if (state === 'resolved') return colors.hairline
+  return alert.severity === 'critical' ? colors.critical : colors.warning
+}
+
+function AlertCard({ alert, state }: Readonly<{ alert: Alert; state: AlertState }>) {
+  const accent = accentColor(alert, state)
 
   return (
     <View style={[styles.card, { borderLeftColor: accent }, state === 'resolved' && styles.cardResolved]}>

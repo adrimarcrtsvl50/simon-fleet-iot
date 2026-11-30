@@ -1,6 +1,12 @@
 const apiUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:5080'
 
-export const API_URL = apiUrl.replace(/\/+$/, '')
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length
+  while (end > 0 && url[end - 1] === '/') end--
+  return url.slice(0, end)
+}
+
+export const API_URL = withoutTrailingSlashes(apiUrl)
 
 /** http → ws y https → wss. */
 export const WS_URL = `${API_URL.replace(/^http/, 'ws')}/ws`

@@ -56,7 +56,7 @@ function stateOf(alert: Alert, pendingAcks: Set<string>): AlertState {
   return pendingAcks.has(alert.id) ? 'pending' : 'active'
 }
 
-function AlertCard({ alert, state }: { alert: Alert; state: AlertState }) {
+function AlertCard({ alert, state }: Readonly<{ alert: Alert; state: AlertState }>) {
   return (
     <li className="alert-card" data-severity={alert.severity} data-resolved={state === 'resolved'}>
       <div>

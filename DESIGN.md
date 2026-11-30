@@ -315,6 +315,11 @@ Dos tests merecen mención: uno comprueba que **la configuración real de la dem
 alerta entre 1 y 5 minutos tras arrancar, y otro que los vehículos del simulador coinciden con los
 registrados en la API. Si alguien rompe el escenario del video, los tests fallan.
 
+**Análisis estático.** Además del compilador en modo estricto (en el backend las advertencias son
+errores) y de oxlint en la web, el código se revisó con las reglas del perfil «Sonar way» de
+SonarQube: TypeScript de web y móvil y C# del backend quedan sin avisos. Las únicas excepciones
+están marcadas con `NOSONAR` y son las direcciones IP de ejemplo de una prueba.
+
 ## 11. Trade-offs y trabajo futuro
 
 | Decisión | Se ganó | Se perdió | Siguiente paso |

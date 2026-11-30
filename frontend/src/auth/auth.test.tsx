@@ -85,10 +85,10 @@ describe('almacén de sesión', () => {
   })
 })
 
-describe('cliente de la API', () => {
-  const respond = (status: number, body: unknown = {}) =>
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status }))
+const respond = (status: number, body: unknown = {}) =>
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status }))
 
+describe('cliente de la API', () => {
   it('adjunta el token de la sesión guardada', async () => {
     saveSession(makeSession('user'))
     const fetchMock = respond(200, [])
@@ -137,25 +137,25 @@ describe('cliente de la API', () => {
   })
 })
 
+function Harness() {
+  const { session, login, logout } = useAuth()
+  return (
+    <>
+      <p>{session ? `Sesión de ${session.user.role}` : 'Sin sesión'}</p>
+      <button onClick={() => void login('correo', 'clave')}>Entrar</button>
+      <button onClick={() => void logout()}>Salir</button>
+    </>
+  )
+}
+
+const renderHarness = () =>
+  render(
+    <AuthProvider>
+      <Harness />
+    </AuthProvider>,
+  )
+
 describe('inicio y cierre de sesión', () => {
-  function Harness() {
-    const { session, login, logout } = useAuth()
-    return (
-      <>
-        <p>{session ? `Sesión de ${session.user.role}` : 'Sin sesión'}</p>
-        <button onClick={() => void login('correo', 'clave')}>Entrar</button>
-        <button onClick={() => void logout()}>Salir</button>
-      </>
-    )
-  }
-
-  const renderHarness = () =>
-    render(
-      <AuthProvider>
-        <Harness />
-      </AuthProvider>,
-    )
-
   beforeEach(async () => {
     await clearLocalData()
   })

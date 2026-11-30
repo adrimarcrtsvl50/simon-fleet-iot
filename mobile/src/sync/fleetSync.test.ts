@@ -31,6 +31,18 @@ const vehicle = (overrides: Partial<Vehicle> = {}): Vehicle => ({
   ...overrides,
 })
 
+const telemetryPoint = (t: number): TelemetryPoint => ({
+  vehicleId: 'v',
+  t,
+  latitude: 0,
+  longitude: 0,
+  speedKmh: 0,
+  fuelLiters: 0,
+  temperatureC: 0,
+})
+
+const alphabetically = (a: string, b: string) => a.localeCompare(b)
+
 const alert = (overrides: Partial<Alert> = {}): Alert => ({
   id: 'alert-1',
   vehicleId: 'vehicle-1',
@@ -112,11 +124,11 @@ describe('sincronización en el móvil', () => {
     applyServerMessage({
       type: 'vehicle',
       vehicle: vehicle({
-        lastReading: { ...vehicle().lastReading!, recordedAt: new Date(Date.now() + 5_000).toISOString(), fuelLiters: 34.9 },
+        lastReading: { ...vehicle().lastReading!, recordedAt: new Date(Date.now() + 5000).toISOString(), fuelLiters: 34.9 },
       }),
     })
 
-    expect(fleetStore.get().vehicles['vehicle-1'].lastReading?.fuelLiters).toBe(34.9)
+    expect(fleetStore.get().vehicles['vehicle-1'].lastReading?.fuelLiters).toBeCloseTo(34.9)
     expect(fleetStore.get().telemetry['vehicle-1']).toHaveLength(2)
     expect(fleetStore.get().lastSyncAt).not.toBeNull()
   })
@@ -158,7 +170,7 @@ describe('sincronización en el móvil', () => {
 
     await syncAlerts()
 
-    expect(Object.keys(fleetStore.get().alerts).sort()).toEqual(['conocida', 'recien-creada'])
+    expect(Object.keys(fleetStore.get().alerts).sort(alphabetically)).toEqual(['conocida', 'recien-creada'])
     expect(fleetStore.get().alerts.conocida.acknowledgedAt).toBe('2026-11-27T12:00:30+00:00')
   })
 
@@ -166,7 +178,7 @@ describe('sincronización en el móvil', () => {
     jest.spyOn(api, 'history').mockResolvedValue([])
     jest.spyOn(api, 'vehicles').mockResolvedValueOnce([vehicle({ id: 'retirado' }), vehicle()])
     await syncAll(false)
-    expect(Object.keys(fleetStore.get().telemetry).sort()).toEqual(['retirado', 'vehicle-1'])
+    expect(Object.keys(fleetStore.get().telemetry).sort(alphabetically)).toEqual(['retirado', 'vehicle-1'])
 
     jest.spyOn(api, 'vehicles').mockResolvedValueOnce([vehicle()])
     await syncAll(false)
@@ -176,19 +188,10 @@ describe('sincronización en el móvil', () => {
 
   it('la caché de telemetría no duplica, queda ordenada y descarta lo antiguo', () => {
     const now = Date.parse('2026-11-27T12:00:00Z')
-    const point = (t: number): TelemetryPoint => ({
-      vehicleId: 'v',
-      t,
-      latitude: 0,
-      longitude: 0,
-      speedKmh: 0,
-      fuelLiters: 0,
-      temperatureC: 0,
-    })
 
     const merged = mergeTelemetry(
-      [point(now - 60_000), point(now - 26 * 3_600_000)],
-      [point(now - 30_000), point(now - 60_000), point(now - 90_000)],
+      [telemetryPoint(now - 60_000), telemetryPoint(now - 26 * 3_600_000)],
+      [telemetryPoint(now - 30_000), telemetryPoint(now - 60_000), telemetryPoint(now - 90_000)],
       now,
     )
 

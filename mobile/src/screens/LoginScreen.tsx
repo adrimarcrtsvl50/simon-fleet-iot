@@ -31,8 +31,8 @@ export function LoginScreen() {
     setSubmitting(true)
     try {
       await login(email.trim(), password)
-    } catch (cause) {
-      setError(describe(cause))
+    } catch (loginError) {
+      setError(describe(loginError))
       setSubmitting(false)
     }
   }

@@ -115,14 +115,14 @@ public sealed class ExpoPushDispatcher(
 
     private sealed record ExpoData(Guid AlertId, Guid VehicleId);
 
-    private sealed record ExpoMessage(string To, string Title, string Body, ExpoData Data)
-    {
-        public string Sound => "default";
-
-        public string Priority => "high";
-
-        public string ChannelId => "alerts";
-    }
+    private sealed record ExpoMessage(
+        string To,
+        string Title,
+        string Body,
+        ExpoData Data,
+        string Sound = "default",
+        string Priority = "high",
+        string ChannelId = "alerts");
 
     private sealed record ExpoResponse(List<ExpoTicket>? Data);
 

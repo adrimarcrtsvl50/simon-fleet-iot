@@ -15,10 +15,12 @@ const dateTimeFormat = new Intl.DateTimeFormat('es-CO', {
 const oneDecimal = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const integer = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 })
 
-export const formatTime = (value: number | string | Date): string => timeFormat.format(new Date(value))
-export const formatTimeWithSeconds = (value: number | string | Date): string =>
-  timeWithSecondsFormat.format(new Date(value))
-export const formatDateTime = (value: number | string | Date): string => dateTimeFormat.format(new Date(value))
+/** Un instante como milisegundos, texto ISO o `Date`. */
+type DateInput = number | string | Date
+
+export const formatTime = (value: DateInput): string => timeFormat.format(new Date(value))
+export const formatTimeWithSeconds = (value: DateInput): string => timeWithSecondsFormat.format(new Date(value))
+export const formatDateTime = (value: DateInput): string => dateTimeFormat.format(new Date(value))
 export const formatDecimal = (value: number): string => oneDecimal.format(value)
 export const formatInteger = (value: number): string => integer.format(value)
 

@@ -18,7 +18,7 @@ public static class DeviceIdMasker
 
         var segments = deviceId.Trim().Split('-', StringSplitOptions.RemoveEmptyEntries);
 
-        // Formato segmentado: se conservan prefijo y sufijo, y todo lo intermedio se colapsa
+        // Formato segmentado: se conservan prefijo y sufijo, y lo intermedio se colapsa
         // en una máscara de longitud fija para no revelar ni el contenido ni su tamaño.
         if (segments.Length >= 3)
         {

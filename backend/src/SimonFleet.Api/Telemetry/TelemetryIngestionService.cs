@@ -54,7 +54,7 @@ public sealed class TelemetryIngestionService(
         var byDevice = valid.ToLookup(item => item.Reading.DeviceId);
         var deviceIds = byDevice.Select(group => group.Key).ToArray();
 
-        // Todo el lote se guarda en una transacción: lecturas, estado y alertas quedan coherentes.
+        // El lote completo se guarda en una transacción: lecturas, estado y alertas quedan coherentes.
         // La estrategia de ejecución reintenta el bloque completo ante fallos transitorios de conexión.
         var strategy = db.Database.CreateExecutionStrategy();
         var (inserted, changes, knownDevices) = await strategy.ExecuteAsync(async () =>
@@ -75,7 +75,7 @@ public sealed class TelemetryIngestionService(
                 var count = await InsertReadingsAsync(vehicle.Id, deviceReadings, now, cancellationToken);
                 insertedCount += count;
 
-                // Si todo eran duplicados no cambió nada: no hay que recalcular ni notificar.
+                // Si solo había duplicados no cambió nada: no hay que recalcular ni notificar.
                 if (count > 0)
                 {
                     vehicleChanges.Add(await RefreshVehicleAsync(vehicle, now, cancellationToken));

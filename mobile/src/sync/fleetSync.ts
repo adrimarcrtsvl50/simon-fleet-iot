@@ -156,7 +156,8 @@ export function flushOutbox(): Promise<void> {
 }
 
 async function sendPending(): Promise<void> {
-  for (const item of [...fleetStore.get().outbox]) {
+  // La cola nunca se modifica en sitio (cada cambio crea un arreglo nuevo), así que se puede recorrer tal cual.
+  for (const item of fleetStore.get().outbox) {
     let acknowledged: Alert | null = null
     try {
       acknowledged = await api.acknowledgeAlert(item.alertId)

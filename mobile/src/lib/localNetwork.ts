@@ -1,10 +1,10 @@
-import { AppState, PermissionsAndroid, Platform } from 'react-native'
+import { AppState, PermissionsAndroid, Platform, type EventSubscription } from 'react-native'
 
 /** Primera versión de Android (17) que exige un permiso propio para hablar con la red local. */
 const FIRST_API_LEVEL_WITH_PERMISSION = 37
 
 /** Margen para que el diálogo del sistema llegue a tapar la app; si no lo hace, no va a aparecer. */
-const DIALOG_APPEARANCE_MS = 1_500
+const DIALOG_APPEARANCE_MS = 1500
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
 const PRIVATE_IPV4 = /^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/
@@ -26,14 +26,13 @@ export function isLocalNetworkUrl(url: string): boolean {
 async function showPermissionDialog(): Promise<void> {
   let covered = false
   let timer: ReturnType<typeof setTimeout> | undefined
-  let stopListening = () => {}
+  let subscription: EventSubscription | undefined
 
   const dismissed = new Promise<void>((resolve) => {
-    const subscription = AppState.addEventListener('change', (state) => {
+    subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') covered = true
       else if (covered) resolve()
     })
-    stopListening = () => subscription.remove()
     timer = setTimeout(() => {
       if (!covered) resolve()
     }, DIALOG_APPEARANCE_MS)
@@ -43,7 +42,7 @@ async function showPermissionDialog(): Promise<void> {
     await Promise.race([PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_LOCAL_NETWORK), dismissed])
   } finally {
     clearTimeout(timer)
-    stopListening()
+    subscription?.remove()
   }
 }
 

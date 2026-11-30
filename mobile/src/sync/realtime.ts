@@ -12,7 +12,7 @@ const POLICY_VIOLATION = 1008
  * lleva un componente aleatorio para que, si el servidor se cae, todos los clientes no vuelvan a la vez.
  */
 export function reconnectDelay(attempt: number, random: () => number = Math.random): number {
-  const ceiling = Math.min(MAX_BACKOFF_MS, 1_000 * 2 ** attempt)
+  const ceiling = Math.min(MAX_BACKOFF_MS, 1000 * 2 ** attempt)
   return ceiling / 2 + random() * (ceiling / 2)
 }
 

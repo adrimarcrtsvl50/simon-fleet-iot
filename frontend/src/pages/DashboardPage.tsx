@@ -15,7 +15,7 @@ import { connectionLevel, useConnection } from '../sync/connectionStore'
 const SELECTED_PARAM = 'vehiculo'
 
 export function DashboardPage() {
-  // Todo lo que se pinta sale de IndexedDB: la consulta se reevalúa sola cuando cambian los datos.
+  // Lo que se pinta sale siempre de IndexedDB: la consulta se reevalúa sola cuando cambian los datos.
   const stored = useLiveQuery(() => db.vehicles.toArray(), [], [])
   const vehicles = useMemo(() => [...stored].sort((a, b) => a.name.localeCompare(b.name, 'es')), [stored])
 
@@ -23,7 +23,7 @@ export function DashboardPage() {
   const selectedId = searchParams.get(SELECTED_PARAM)
   const selected = vehicles.find((vehicle) => vehicle.id === selectedId) ?? null
 
-  const now = useNow(5_000)
+  const now = useNow(5000)
   const online = connectionLevel(useConnection()) === 'online'
 
   const select = (vehicleId: string) =>
