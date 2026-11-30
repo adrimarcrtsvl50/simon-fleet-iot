@@ -3,7 +3,7 @@
 Monitoreo de flotas: recibe telemetría, predice el combustible, avisa en vivo y sigue usable sin conexión.
 Las decisiones están aquí. Cómo ejecutarlo está en [SETUP.md](SETUP.md).
 
-Los tres puntos que pide la prueba: autenticación (§3), alertas predictivas (§4) y funcionamiento sin conexión (§7).
+Los tres puntos que pide la prueba: [autenticación](#3-autenticación), [alertas predictivas](#4-alertas-predictivas) y [funcionamiento sin conexión](#7-sin-conexión-web).
 
 ## 1. Arquitectura
 
