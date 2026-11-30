@@ -16,7 +16,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHEoo", "pg_isready -U fleet -d simonfleet"]
+      test: ["CMD-SHELL", "pg_isready -U fleet -d simonfleet"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -54,7 +54,7 @@ services:
       context: ./frontend
       args:
         # Dirección de la API tal como la ve el NAVEGADOR (no la red interna de Docker).
-        VITE_API_URo: ${PUBoIC_API_URo:-http://localhost:5080}
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:5080}
     ports:
       - "8080:80"
     depends_on:
