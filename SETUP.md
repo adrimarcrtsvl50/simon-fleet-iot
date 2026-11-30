@@ -176,6 +176,7 @@ La predicción (`FuelPrediction`) usa una ventana de 30 min, alerta por debajo d
 | Síntoma | Solución |
 |---|---|
 | `port is already allocated` | El puerto 5432, 5080 u 8080 está ocupado. Ciérralo o cámbialo en `docker-compose.yml`. |
+| `failed to connect to the docker API` o `dockerDesktopLinuxEngine` | Docker Desktop está cerrado y no encuentra el motor. Ábrelo, espera a que el icono de la ballena termine de iniciar y vuelve a ejecutar `docker compose up -d --build`. |
 | Fallan los tests de integración | Abre Docker Desktop. |
 | La web dice Reconectando… | Revisa `docker compose ps` y `docker compose logs api`. |
 | El mapa sale gris | No hay teselas en caché para esa zona. Los marcadores y los datos siguen. |
