@@ -1,8 +1,12 @@
 namespace SimonFleet.Core.Fuel;
 
+/// <summary>Gravedad de una alerta de combustible.</summary>
 public enum AlertSeverity
 {
+    /// <summary>Autonomía por debajo de una hora.</summary>
     Warning,
+
+    /// <summary>Autonomía por debajo de 30 minutos.</summary>
     Critical,
 }
 

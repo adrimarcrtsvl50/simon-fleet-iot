@@ -8,6 +8,8 @@ using SimonFleet.Api.Data.Entities;
 
 namespace SimonFleet.Api.Push;
 
+/// <summary>Token de notificaciones del teléfono.</summary>
+/// <param name="Token">Token de Expo, con la forma <c>ExponentPushToken[...]</c>.</param>
 public sealed record PushTokenRequest(string Token);
 
 public static partial class PushTokenEndpoints

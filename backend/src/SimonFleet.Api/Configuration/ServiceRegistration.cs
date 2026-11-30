@@ -121,7 +121,7 @@ public static class ServiceRegistration
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 
         services.AddProblemDetails();
-        services.AddOpenApi();
+        services.AddOpenApi(OpenApiDocumentation.Configure);
 
         services.AddCors();
         services.AddOptions<CorsOptions>().Configure<IOptions<CorsSettings>>((cors, settings) =>

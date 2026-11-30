@@ -83,8 +83,10 @@ public sealed class TelemetryReading
     public DateTimeOffset ReceivedAt { get; set; }
 }
 
+/// <summary>Motivo de una alerta.</summary>
 public enum AlertType
 {
+    /// <summary>La autonomía prevista bajó del umbral.</summary>
     LowFuelPredicted,
 }
 

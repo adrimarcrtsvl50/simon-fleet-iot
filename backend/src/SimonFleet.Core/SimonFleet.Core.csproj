@@ -2,4 +2,10 @@
 
   <!-- Lógica de dominio pura: sin referencias a paquetes NuGet (solo la BCL de .NET). -->
 
+  <PropertyGroup>
+    <!-- La API reutiliza estos comentarios para documentar los campos de telemetría y los estados. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
 </Project>
