@@ -106,25 +106,32 @@ npm run typecheck
 
 ## 5. Tests
 
-Backend, 119 tests. Los de integración necesitan Docker:
+Backend, 119 tests. Los de integración necesitan Docker. Archivos en [`backend/tests/SimonFleet.Tests`](backend/tests/SimonFleet.Tests):
 
 ```bash
 dotnet test backend
 ```
 
-Solo unitarios, sin Docker:
+Solo unitarios, sin Docker. Están en [`backend/tests/SimonFleet.Tests/Unit`](backend/tests/SimonFleet.Tests/Unit):
 
 ```bash
 dotnet test backend --filter "FullyQualifiedName~Unit"
 ```
 
-Web, 51 tests:
+Web, 51 tests. Archivos en [`frontend/src/auth/auth.test.tsx`](frontend/src/auth/auth.test.tsx), [`frontend/src/lib/lib.test.ts`](frontend/src/lib/lib.test.ts), [`frontend/src/sync/fleetSync.test.ts`](frontend/src/sync/fleetSync.test.ts), [`frontend/src/sync/outbox.test.ts`](frontend/src/sync/outbox.test.ts) y [`frontend/src/sync/realtime.test.ts`](frontend/src/sync/realtime.test.ts):
 
 ```bash
 cd frontend
 npm test
 npm run lint
 npm run typecheck
+```
+
+Móvil, 28 tests. Archivos en [`mobile/src/sync/fleetSync.test.ts`](mobile/src/sync/fleetSync.test.ts) y [`mobile/src/lib/localNetwork.test.ts`](mobile/src/lib/localNetwork.test.ts):
+
+```bash
+cd mobile
+npm test
 ```
 
 ## 6. Probar sin conexión

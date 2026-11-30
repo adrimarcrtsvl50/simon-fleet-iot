@@ -49,8 +49,20 @@ docker-compose.yml            Demo completa
 
 ## Tests
 
+Backend, 119 tests (los de integración necesitan Docker). Archivos en [`backend/tests/SimonFleet.Tests`](backend/tests/SimonFleet.Tests):
+
 ```bash
-dotnet test backend            # 119 tests (los de integración requieren Docker)
-cd frontend && npm test        # 51 tests
-cd mobile && npm test          # 28 tests
+dotnet test backend
+```
+
+Web, 51 tests. Archivos en [`frontend/src`](frontend/src): [`auth/auth.test.tsx`](frontend/src/auth/auth.test.tsx), [`lib/lib.test.ts`](frontend/src/lib/lib.test.ts), [`sync/fleetSync.test.ts`](frontend/src/sync/fleetSync.test.ts), [`sync/outbox.test.ts`](frontend/src/sync/outbox.test.ts) y [`sync/realtime.test.ts`](frontend/src/sync/realtime.test.ts).
+
+```bash
+cd frontend && npm test
+```
+
+Móvil, 28 tests. Archivos en [`mobile/src/sync/fleetSync.test.ts`](mobile/src/sync/fleetSync.test.ts) y [`mobile/src/lib/localNetwork.test.ts`](mobile/src/lib/localNetwork.test.ts).
+
+```bash
+cd mobile && npm test
 ```
