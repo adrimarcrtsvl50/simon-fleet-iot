@@ -11,6 +11,7 @@
       "bundleIdentifier": "co.simonfleet.mobile"
     },
     "android": {
+      "usesCleartextTraffic": true,
       "permissions": [
         "android.permission.ACCESS_LOCAL_NETWORK"
       ],

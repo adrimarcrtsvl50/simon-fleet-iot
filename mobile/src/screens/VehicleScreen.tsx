@@ -20,6 +20,10 @@ const RANGES = [
 
 const CHART_MAX_POINTS = 120
 
+/**
+ * Detalle de un vehículo. Igual que en la web: los gráficos leen el almacén local y, con el
+ * WebSocket abierto, piden el rango al API para fusionarlo. Sin red se queda lo último guardado.
+ */
 export function VehicleScreen({ route }: Readonly<Props>) {
   const { vehicleId } = route.params
   const vehicle = useFleet((state) => state.vehicles[vehicleId])

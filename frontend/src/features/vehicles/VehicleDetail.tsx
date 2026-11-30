@@ -18,6 +18,11 @@ const RANGES = [
 
 const CHART_MAX_POINTS = 240
 
+/**
+ * Panel inferior al elegir un vehículo: última lectura, predicción (solo si el servidor la envió)
+ * y dos gráficos. Los puntos salen de IndexedDB; con el WebSocket abierto se pide el rango al API
+ * y se fusiona con lo ya guardado, así el gráfico sigue ahí al perder la red.
+ */
 export function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
   const [rangeIndex, setRangeIndex] = useState(0)
   const [showTable, setShowTable] = useState(false)

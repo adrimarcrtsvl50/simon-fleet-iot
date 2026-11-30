@@ -4,6 +4,7 @@ import { ApiError, NetworkError } from '../api/client'
 import { useAuth } from '../auth/useAuth'
 import { OfflineIcon, TruckIcon, WarningIcon } from '../components/Icons'
 
+/** Traduce el fallo del login a un texto para la persona. El 401 es genérico a propósito (no dice si falló el correo). */
 function describe(error: unknown): string {
   if (error instanceof NetworkError) {
     return 'No hay conexión con el servidor. Para iniciar sesión necesitas estar en línea.'
@@ -15,9 +16,11 @@ function describe(error: unknown): string {
   return 'No se pudo iniciar sesión. Inténtalo de nuevo.'
 }
 
+/** Formulario de entrada. Si ya hay sesión, no se muestra: se va directo al panel. */
 export function LoginPage() {
   const { session, sessionExpired, login } = useAuth()
   const navigate = useNavigate()
+  // RequireAuth guarda aquí la ruta a la que se intentaba ir (p. ej. /alertas).
   const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -31,6 +34,7 @@ export function LoginPage() {
     setError(null)
     setSubmitting(true)
     try {
+      // login guarda el JWT y, si cambia el usuario, borra la caché local del anterior.
       await login(email, password)
       const from = (location.state as { from?: string } | null)?.from
       navigate(from ?? '/', { replace: true })

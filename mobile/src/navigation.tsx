@@ -10,6 +10,7 @@ import { FleetScreen } from './screens/FleetScreen'
 import { VehicleScreen } from './screens/VehicleScreen'
 import { useFleet } from './store/fleetStore'
 
+/** Parámetros de la pila Flota → detalle. El nombre viaja en la ruta para el título, sin releer el almacén. */
 export type FleetStackParams = {
   Fleet: undefined
   Vehicle: { vehicleId: string; name: string }

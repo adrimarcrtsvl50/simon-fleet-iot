@@ -7,6 +7,11 @@ import { AppNavigation } from './src/navigation'
 import { LoginScreen } from './src/screens/LoginScreen'
 import { SyncProvider } from './src/sync/SyncProvider'
 
+/**
+ * Entrada de la app móvil. Mismo esquema que la web:
+ * AuthProvider lee la sesión de disco, SyncProvider actualiza el almacén local,
+ * y Root elige login o la navegación cuando esa lectura ya terminó.
+ */
 function Root() {
   const { ready, session } = useAuth()
 

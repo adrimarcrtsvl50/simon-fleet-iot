@@ -8,10 +8,16 @@ import { connectionLevel, useConnection } from '../sync/connectionStore'
 import { ConnectionBadge } from './ConnectionBadge'
 import { OfflineIcon, TruckIcon } from './Icons'
 
+/**
+ * Marco de las páginas autenticadas: marca, navegación, estado de red y el hueco
+ * (<Outlet />) donde React Router monta el panel o las alertas.
+ */
 export function AppLayout() {
   const { session, isAdmin, logout } = useAuth()
   const connection = useConnection()
+  // Reconocimientos hechos sin red: cuentan como atendidos aunque el servidor aún no lo sepa.
   const pendingAcks = usePendingAcks()
+  // useLiveQuery se vuelve a ejecutar solo cuando IndexedDB cambia (REST, WebSocket o la cola).
   const alerts = useLiveQuery(() => db.alerts.toArray(), [], [])
   const unattended = alerts.filter((alert) => isUnattended(alert, pendingAcks)).length
 

@@ -5,10 +5,12 @@ import type { Vehicle } from '../../types'
 interface VehicleListProps {
   vehicles: Vehicle[]
   selectedId: string | null
+  /** Reloj del padre, para que «hace 12 s» avance sin que cada tarjeta tenga su propio temporizador. */
   now: number
   onSelect: (vehicleId: string) => void
 }
 
+/** Columna izquierda del panel. Vacía hasta la primera sincronización (también si se abre sin red y no hay caché). */
 export function VehicleList({ vehicles, selectedId, now, onSelect }: Readonly<VehicleListProps>) {
   if (vehicles.length === 0) {
     return (
@@ -42,9 +44,11 @@ interface VehicleCardProps {
   onSelect: () => void
 }
 
+/** Una fila de la flota. `prediction` llega en null si el usuario no es admin: el servidor no la envía. */
 function VehicleCard({ vehicle, selected, now, onSelect }: Readonly<VehicleCardProps>) {
   const reading = vehicle.lastReading
   const prediction = vehicle.prediction
+  // Porcentaje del tanque para la barra. Se capa a 100 por si una lectura supera la capacidad declarada.
   const fuelPercent = reading ? Math.min(100, (reading.fuelLiters / vehicle.tankCapacityLiters) * 100) : 0
 
   return (
