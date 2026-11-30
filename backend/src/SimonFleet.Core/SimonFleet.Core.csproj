@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lógica de dominio pura: sin referencias a paquetes NuGet (solo la BCL de .NET). -->
+
+</Project>
