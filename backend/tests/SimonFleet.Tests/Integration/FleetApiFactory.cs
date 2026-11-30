@@ -12,10 +12,7 @@ using Testcontainers.PostgreSql;
 
 namespace SimonFleet.Tests.Integration;
 
-/// <summary>
-/// Arranca la API real en memoria contra un PostgreSQL desechable (Testcontainers), con migraciones
-/// y seed incluidos. Requiere Docker en marcha.
-/// </summary>
+/// <summary>API real en memoria contra un PostgreSQL desechable, con migraciones y seed. Requiere Docker.</summary>
 public sealed class FleetApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminEmail = "admin@integration.test";
@@ -23,7 +20,6 @@ public sealed class FleetApiFactory : WebApplicationFactory<Program>, IAsyncLife
     public const string Password = "Integration#Test1";
     public const string DeviceKey = "integration-device-key-0123456789";
     public const string JwtSecret = "integration-jwt-secret-0123456789-abcdefghij";
-
     public const string TruckDeviceId = "DEV-1A2B-TK01";
     public const string VanDeviceId = "DEV-3C4D-VN02";
     public const double TruckTankLiters = 200;
@@ -76,7 +72,7 @@ public sealed class FleetApiFactory : WebApplicationFactory<Program>, IAsyncLife
         return client;
     }
 
-    /// <summary>Cliente con el JWT obtenido al iniciar sesión con el usuario indicado.</summary>
+    /// <summary>Cliente con el JWT del usuario indicado.</summary>
     public async Task<HttpClient> CreateClientForAsync(string email)
     {
         var client = CreateClient();
@@ -89,12 +85,11 @@ public sealed class FleetApiFactory : WebApplicationFactory<Program>, IAsyncLife
         using var client = CreateClient();
         using var response = await client.PostAsJsonAsync("/api/auth/login", new { email, password = Password });
         response.EnsureSuccessStatusCode();
-
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         return body.GetProperty("accessToken").GetString()!;
     }
 
-    /// <summary>Borra telemetría, estados y alertas para que cada test parta de una flota sin historial.</summary>
+    /// <summary>Borra telemetría, estados y alertas para que cada test parta sin historial.</summary>
     public async Task ResetTelemetryAsync()
     {
         await using var scope = Services.CreateAsyncScope();
@@ -116,7 +111,7 @@ public static class Readings
         double latitude = 4.65, double longitude = -74.06, double speedKmh = 40, double temperatureC = 88) =>
         new { deviceId, recordedAt, latitude, longitude, speedKmh, fuelLiters, temperatureC };
 
-    /// <summary>Serie con consumo constante, una lectura cada 30 s, que termina en <paramref name="end"/>.</summary>
+    /// <summary>Serie con consumo constante, una lectura cada 30 s, que termina en end.</summary>
     public static object[] Series(string deviceId, DateTimeOffset end, TimeSpan duration, double endFuel, double rateLph)
     {
         var count = (int)(duration.TotalSeconds / 30) + 1;

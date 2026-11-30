@@ -4,9 +4,8 @@ using System.Security.Cryptography;
 namespace SimonFleet.Core.Auth;
 
 /// <summary>
-/// Hash de contraseñas con PBKDF2-HMAC-SHA256 usando solo la BCL.
-/// Formato almacenado: <c>pbkdf2-sha256$iteraciones$salt$hash</c> (salt y hash en base64).
-/// Guardar el número de iteraciones permite subirlo en el futuro sin invalidar hashes antiguos.
+/// Hash de contraseñas con PBKDF2-HMAC-SHA256. Formato: pbkdf2-sha256$iteraciones$salt$hash
+/// (salt y hash en base64). Guardar las iteraciones permite subirlas sin invalidar hashes antiguos.
 /// </summary>
 public static class PasswordHasher
 {
@@ -26,30 +25,22 @@ public static class PasswordHasher
 
         var salt = RandomNumberGenerator.GetBytes(SaltSize);
         var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, HashSize);
-
-        return string.Join('$',
-            Algorithm,
-            iterations.ToString(CultureInfo.InvariantCulture),
-            Convert.ToBase64String(salt),
-            Convert.ToBase64String(hash));
+        return string.Join('$', Algorithm, iterations.ToString(CultureInfo.InvariantCulture),
+            Convert.ToBase64String(salt), Convert.ToBase64String(hash));
     }
 
     /// <summary>Comprueba una contraseña contra un hash almacenado. Nunca lanza excepciones.</summary>
     public static bool Verify(string? password, string? storedHash)
     {
         if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(storedHash))
-        {
             return false;
-        }
 
         var parts = storedHash.Split('$');
         if (parts.Length != 4
             || parts[0] != Algorithm
             || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var iterations)
             || iterations is < 1 or > MaxIterations)
-        {
             return false;
-        }
 
         byte[] salt, expected;
         try
@@ -63,9 +54,7 @@ public static class PasswordHasher
         }
 
         if (salt.Length == 0 || expected.Length == 0)
-        {
             return false;
-        }
 
         var actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, expected.Length);
         return CryptographicOperations.FixedTimeEquals(actual, expected);

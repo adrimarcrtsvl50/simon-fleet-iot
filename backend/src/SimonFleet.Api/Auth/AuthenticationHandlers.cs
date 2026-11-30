@@ -11,10 +11,7 @@ namespace SimonFleet.Api.Auth;
 
 public static class AuthSchemes
 {
-    /// <summary>Usuarios (web y móvil): token JWT validado manualmente.</summary>
     public const string Jwt = "ManualJwt";
-
-    /// <summary>Dispositivos IoT: clave compartida en la cabecera <c>X-Device-Key</c>.</summary>
     public const string DeviceKey = "DeviceKey";
 }
 
@@ -24,12 +21,7 @@ public static class Policies
     public const string Device = "Device";
 }
 
-/// <summary>
-/// Conecta la validación manual de JWT (<see cref="JwtService"/>) con el pipeline de autenticación de
-/// ASP.NET Core. No se usa el paquete JwtBearer: este handler solo extrae el token de la cabecera
-/// <c>Authorization: Bearer</c> y traduce los claims validados a un <see cref="ClaimsPrincipal"/>,
-/// para poder aplicar después las políticas de autorización estándar.
-/// </summary>
+/// <summary>Lee Authorization: Bearer, valida el JWT con <see cref="JwtService"/> y crea el usuario. No usa el paquete JwtBearer.</summary>
 public sealed class ManualJwtAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
@@ -43,18 +35,14 @@ public sealed class ManualJwtAuthenticationHandler(
     {
         var header = Request.Headers.Authorization.ToString();
         if (!header.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))
-        {
             return Task.FromResult(AuthenticateResult.NoResult());
-        }
 
         var result = jwt.Validate(header[BearerPrefix.Length..].Trim());
         if (!result.IsValid)
-        {
             return Task.FromResult(AuthenticateResult.Fail($"Token rechazado: {result.Error}."));
-        }
 
-        var principal = CreatePrincipal(result.Claims!);
-        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));
+        var ticket = new AuthenticationTicket(CreatePrincipal(result.Claims!), Scheme.Name);
+        return Task.FromResult(AuthenticateResult.Success(ticket));
     }
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
@@ -64,23 +52,18 @@ public sealed class ManualJwtAuthenticationHandler(
         return Task.CompletedTask;
     }
 
-    private static ClaimsPrincipal CreatePrincipal(JwtClaims claims)
-    {
-        var identity = new ClaimsIdentity(
-            [
-                new Claim(ClaimTypes.NameIdentifier, claims.Subject),
-                new Claim(ClaimTypes.Email, claims.Email),
-                new Claim(ClaimTypes.Role, claims.Role),
-            ],
-            AuthSchemes.Jwt,
-            ClaimTypes.Email,
-            ClaimTypes.Role);
-
-        return new ClaimsPrincipal(identity);
-    }
+    private static ClaimsPrincipal CreatePrincipal(JwtClaims claims) => new(new ClaimsIdentity(
+        [
+            new Claim(ClaimTypes.NameIdentifier, claims.Subject),
+            new Claim(ClaimTypes.Email, claims.Email),
+            new Claim(ClaimTypes.Role, claims.Role),
+        ],
+        AuthSchemes.Jwt,
+        ClaimTypes.Email,
+        ClaimTypes.Role));
 }
 
-/// <summary>Autentica a los dispositivos IoT que envían telemetría.</summary>
+/// <summary>Autentica dispositivos IoT por la cabecera X-Device-Key.</summary>
 public sealed class DeviceKeyAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
@@ -94,22 +77,17 @@ public sealed class DeviceKeyAuthenticationHandler(
     {
         var provided = Request.Headers[HeaderName].ToString();
         if (provided.Length == 0)
-        {
             return Task.FromResult(AuthenticateResult.NoResult());
-        }
 
-        // Comparación en tiempo constante para no filtrar la clave por diferencias de tiempo.
+        // Tiempo constante: no se puede deducir la clave midiendo cuánto tarda la comparación.
         var matches = CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(provided),
             Encoding.UTF8.GetBytes(ingest.Value.DeviceKey));
         if (!matches)
-        {
             return Task.FromResult(AuthenticateResult.Fail("Clave de dispositivo inválida."));
-        }
 
         var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, "device")], AuthSchemes.DeviceKey);
-        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name);
-        return Task.FromResult(AuthenticateResult.Success(ticket));
+        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
     }
 }
 

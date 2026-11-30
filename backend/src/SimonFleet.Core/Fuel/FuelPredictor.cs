@@ -25,6 +25,8 @@ public sealed class FuelPredictor
         _options = options;
     }
 
+    public TimeSpan Window => _options.Window;
+
     public FuelPrediction Predict(IEnumerable<FuelSample> samples, double tankCapacityLiters)
     {
         ArgumentNullException.ThrowIfNull(samples);

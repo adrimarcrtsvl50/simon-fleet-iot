@@ -149,74 +149,30 @@ namespace SimonFleet.Api.Data.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
+            migrationBuilder.CreateIndex("ix_alerts_acknowledged_by_user_id", "alerts", "acknowledged_by_user_id");
+            migrationBuilder.CreateIndex("ix_alerts_updated_at", "alerts", "updated_at");
+            migrationBuilder.CreateIndex("ix_alerts_vehicle_id_type", "alerts", ["vehicle_id", "type"], unique: true, filter: "resolved_at IS NULL");
+            migrationBuilder.CreateIndex("ix_push_tokens_token", "push_tokens", "token", unique: true);
+            migrationBuilder.CreateIndex("ix_push_tokens_user_id", "push_tokens", "user_id");
             migrationBuilder.CreateIndex(
-                name: "ix_alerts_acknowledged_by_user_id",
-                table: "alerts",
-                column: "acknowledged_by_user_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_alerts_updated_at",
-                table: "alerts",
-                column: "updated_at");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_alerts_vehicle_id_type",
-                table: "alerts",
-                columns: new[] { "vehicle_id", "type" },
+                "ix_telemetry_readings_vehicle_id_recorded_at",
+                "telemetry_readings",
+                ["vehicle_id", "recorded_at"],
                 unique: true,
-                filter: "resolved_at IS NULL");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_push_tokens_token",
-                table: "push_tokens",
-                column: "token",
-                unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "ix_push_tokens_user_id",
-                table: "push_tokens",
-                column: "user_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_telemetry_readings_vehicle_id_recorded_at",
-                table: "telemetry_readings",
-                columns: new[] { "vehicle_id", "recorded_at" },
-                unique: true,
-                descending: new[] { false, true });
-
-            migrationBuilder.CreateIndex(
-                name: "ix_users_email",
-                table: "users",
-                column: "email",
-                unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "ix_vehicles_device_id",
-                table: "vehicles",
-                column: "device_id",
-                unique: true);
+                descending: [false, true]);
+            migrationBuilder.CreateIndex("ix_users_email", "users", "email", unique: true);
+            migrationBuilder.CreateIndex("ix_vehicles_device_id", "vehicles", "device_id", unique: true);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "alerts");
-
-            migrationBuilder.DropTable(
-                name: "push_tokens");
-
-            migrationBuilder.DropTable(
-                name: "telemetry_readings");
-
-            migrationBuilder.DropTable(
-                name: "vehicle_states");
-
-            migrationBuilder.DropTable(
-                name: "users");
-
-            migrationBuilder.DropTable(
-                name: "vehicles");
+            migrationBuilder.DropTable("alerts");
+            migrationBuilder.DropTable("push_tokens");
+            migrationBuilder.DropTable("telemetry_readings");
+            migrationBuilder.DropTable("vehicle_states");
+            migrationBuilder.DropTable("users");
+            migrationBuilder.DropTable("vehicles");
         }
     }
 }

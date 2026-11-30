@@ -25,9 +25,7 @@ public class VehicleSimulationTests
     {
         var simulation = new VehicleSimulation(Options(startAutonomyHours: 3), RouteCatalog.Get("carrera-7"), TimeSpan.Zero);
         var initial = simulation.FuelLiters;
-
         Run(simulation, TimeSpan.FromMinutes(30));
-
         // 12 L/h durante media hora = 6 L.
         Assert.Equal(initial - 6, simulation.FuelLiters, precision: 6);
     }
@@ -37,19 +35,16 @@ public class VehicleSimulationTests
     {
         var backfill = TimeSpan.FromMinutes(30);
         var simulation = new VehicleSimulation(Options(startAutonomyHours: 1.5), RouteCatalog.Get("carrera-7"), backfill);
-
         Run(simulation, backfill);
-
         Assert.Equal(12 * 1.5, simulation.FuelLiters, precision: 6);
     }
 
     [Fact]
     public void Reposta_antes_de_quedarse_sin_combustible()
     {
-        var simulation = new VehicleSimulation(Options(startAutonomyHours: 0.3), RouteCatalog.Get("carrera-7"), TimeSpan.Zero);
-
-        var readings = Run(simulation, TimeSpan.FromMinutes(30));
-
+        var readings = Run(
+            new VehicleSimulation(Options(startAutonomyHours: 0.3), RouteCatalog.Get("carrera-7"), TimeSpan.Zero),
+            TimeSpan.FromMinutes(30));
         Assert.All(readings, reading => Assert.True(reading.FuelLiters > 0));
         Assert.Contains(readings.Zip(readings.Skip(1)), pair => pair.Second.FuelLiters - pair.First.FuelLiters > 30);
     }
@@ -57,10 +52,7 @@ public class VehicleSimulationTests
     [Fact]
     public void Las_lecturas_son_fisicamente_plausibles_y_siguen_la_ruta()
     {
-        var simulation = new VehicleSimulation(Options(), RouteCatalog.Get("carrera-7"), TimeSpan.Zero);
-
-        var readings = Run(simulation, TimeSpan.FromHours(1));
-
+        var readings = Run(new VehicleSimulation(Options(), RouteCatalog.Get("carrera-7"), TimeSpan.Zero), TimeSpan.FromHours(1));
         Assert.All(readings, reading =>
         {
             Assert.InRange(reading.Latitude, 4.59, 4.70);
@@ -73,21 +65,14 @@ public class VehicleSimulationTests
     }
 
     [Fact]
-    public void Es_determinista()
-    {
-        var first = Run(new VehicleSimulation(Options(), RouteCatalog.Get("carrera-7"), TimeSpan.Zero), TimeSpan.FromMinutes(10));
-        var second = Run(new VehicleSimulation(Options(), RouteCatalog.Get("carrera-7"), TimeSpan.Zero), TimeSpan.FromMinutes(10));
-
-        Assert.Equal(first, second);
-    }
+    public void Es_determinista() =>
+        Assert.Equal(
+            Run(new VehicleSimulation(Options(), RouteCatalog.Get("carrera-7"), TimeSpan.Zero), TimeSpan.FromMinutes(10)),
+            Run(new VehicleSimulation(Options(), RouteCatalog.Get("carrera-7"), TimeSpan.Zero), TimeSpan.FromMinutes(10)));
 
     [Fact]
-    public void Una_ruta_desconocida_falla_con_un_mensaje_claro()
-    {
-        var error = Assert.Throws<ArgumentException>(() => RouteCatalog.Get("no-existe"));
-
-        Assert.Contains("carrera-7", error.Message);
-    }
+    public void Una_ruta_desconocida_falla_con_un_mensaje_claro() =>
+        Assert.Contains("carrera-7", Assert.Throws<ArgumentException>(() => RouteCatalog.Get("no-existe")).Message);
 
     internal static List<Reading> Run(VehicleSimulation simulation, TimeSpan duration, DateTimeOffset? from = null)
     {
@@ -103,7 +88,6 @@ public class RoutePathTests
     public void Recorre_la_ruta_de_ida_y_vuelta_de_forma_continua()
     {
         var route = new RoutePath([new GeoPoint(4.60, -74.08), new GeoPoint(4.70, -74.08)]);
-
         Assert.Equal(new GeoPoint(4.60, -74.08), route.PositionAt(0));
         Assert.Equal(4.65, route.PositionAt(route.LengthKm / 4).Latitude, precision: 6);
         Assert.Equal(4.70, route.PositionAt(route.LengthKm / 2).Latitude, precision: 6);
@@ -112,24 +96,18 @@ public class RoutePathTests
     }
 
     [Fact]
-    public void Calcula_distancias_reales()
-    {
+    public void Calcula_distancias_reales() =>
         // Un grado de latitud son unos 111 km.
-        var distance = RoutePath.DistanceKm(new GeoPoint(4, -74), new GeoPoint(5, -74));
-
-        Assert.InRange(distance, 110.5, 111.7);
-    }
+        Assert.InRange(RoutePath.DistanceKm(new GeoPoint(4, -74), new GeoPoint(5, -74)), 110.5, 111.7);
 }
 
 /// <summary>
-/// Comprueban la configuración de demostración real (los appsettings del repositorio), no una copia:
-/// si alguien la cambia y rompe el escenario del video, estos tests lo detectan.
+/// Leen los appsettings del repositorio. Si alguien cambia la demo y rompe el escenario, estos tests lo detectan.
 /// </summary>
 public class DemoScenarioTests
 {
     private static readonly SimulatorOptions Simulator = Load("src/SimonFleet.Simulator/appsettings.json")
         .GetSection(SimulatorOptions.Section).Get<SimulatorOptions>()!;
-
     private static readonly SeedSettings Seed = Load("src/SimonFleet.Api/appsettings.Development.json")
         .GetSection(SeedSettings.Section).Get<SeedSettings>()!;
 
@@ -137,7 +115,6 @@ public class DemoScenarioTests
     public void Cada_vehiculo_simulado_esta_registrado_en_la_API_con_el_mismo_tanque()
     {
         var registered = Seed.Vehicles.ToDictionary(vehicle => vehicle.DeviceId, vehicle => vehicle.TankCapacityLiters);
-
         Assert.NotEmpty(Simulator.Vehicles);
         Assert.All(Simulator.Vehicles, vehicle =>
         {
@@ -155,20 +132,15 @@ public class DemoScenarioTests
         var simulation = new VehicleSimulation(truck, RouteCatalog.Get(truck.Route), backfill);
         var predictor = new FuelPredictor(new FuelPredictorOptions());
         var liveStart = new DateTimeOffset(2026, 11, 27, 8, 0, 0, TimeSpan.Zero);
-
         var history = VehicleSimulationTests.Run(simulation, backfill, liveStart - backfill);
-        var atStart = Predict(history);
 
-        // Al arrancar ya hay predicción (gracias a la historia inicial) y todavía no hay alerta.
-        Assert.Equal(FuelStatus.Normal, atStart.Status);
-
-        var live = VehicleSimulationTests.Run(simulation, TimeSpan.FromMinutes(6), liveStart);
-        var firstAlert = live.FirstOrDefault(reading =>
+        // Al arrancar ya hay predicción, gracias a la historia inicial, y todavía no hay alerta.
+        Assert.Equal(FuelStatus.Normal, Predict(history).Status);
+        var firstAlert = VehicleSimulationTests.Run(simulation, TimeSpan.FromMinutes(6), liveStart).FirstOrDefault(reading =>
         {
             history.Add(reading);
             return Predict(history).IsLow;
         });
-
         Assert.NotNull(firstAlert);
         Assert.InRange(firstAlert.RecordedAt - liveStart, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5));
 
@@ -180,9 +152,7 @@ public class DemoScenarioTests
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "SimonFleet.sln")))
-        {
             directory = directory.Parent;
-        }
 
         Assert.NotNull(directory);
         return new ConfigurationBuilder().AddJsonFile(Path.Combine(directory.FullName, relativePath)).Build();

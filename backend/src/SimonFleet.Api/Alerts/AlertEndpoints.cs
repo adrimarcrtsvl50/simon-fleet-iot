@@ -10,21 +10,7 @@ using SimonFleet.Core.Fuel;
 
 namespace SimonFleet.Api.Alerts;
 
-/// <summary>Alerta predictiva de combustible bajo. Solo la recibe un administrador.</summary>
-/// <param name="Id">Identificador de la alerta. Se usa para reconocerla.</param>
-/// <param name="VehicleId">Vehículo al que pertenece.</param>
-/// <param name="VehicleName">Nombre del vehículo en el momento de consultar.</param>
-/// <param name="Plate">Placa del vehículo.</param>
-/// <param name="DeviceId">Identificador del dispositivo, sin enmascarar.</param>
-/// <param name="Type">Tipo de alerta. Hoy solo existe combustible bajo previsto.</param>
-/// <param name="Severity"><c>warning</c> por debajo de una hora de autonomía, o <c>critical</c> por debajo de 30 minutos.</param>
-/// <param name="Message">Texto listo para mostrar.</param>
-/// <param name="AutonomyHours">Horas de autonomía estimadas al crear o actualizar la alerta.</param>
-/// <param name="FuelLiters">Litros restantes en ese momento.</param>
-/// <param name="CreatedAt">Momento en que se abrió la alerta.</param>
-/// <param name="UpdatedAt">Último cambio: apertura, escalada, reconocimiento o cierre.</param>
-/// <param name="AcknowledgedAt">Momento en que un administrador la marcó como vista. Nulo si nadie la ha reconocido.</param>
-/// <param name="ResolvedAt">Momento en que se cerró, al recargar o al superar 1,2 horas de autonomía. Nulo mientras sigue activa.</param>
+/// <summary>Alerta predictiva de combustible bajo. Solo la recibe un administrador. Los campos se describen en la documentación de la API.</summary>
 public sealed record AlertDto(
     Guid Id,
     Guid VehicleId,
@@ -69,23 +55,15 @@ public static class AlertEndpoints
         return app;
     }
 
-    /// <summary>
-    /// Devuelve una instantánea, no un incremento: el cliente la usa para reconciliar su caché y
-    /// eliminar lo que el servidor ya no tiene. Los cambios posteriores le llegan por WebSocket.
-    /// </summary>
+    /// <summary>Instantánea para reconciliar la caché. Lo que cambie después llega por WebSocket.</summary>
     private static async Task<Ok<List<AlertDto>>> ListAsync(
         [Description("Si es true, solo devuelve alertas que aún no se han cerrado.")] bool? activeOnly,
         FleetDbContext db,
         CancellationToken cancellationToken)
     {
-        var query = db.Alerts.AsNoTracking().Include(a => a.Vehicle).AsQueryable();
-
-        if (activeOnly == true)
-        {
-            query = query.Where(a => a.ResolvedAt == null);
-        }
-
-        var alerts = await query
+        var alerts = await db.Alerts.AsNoTracking()
+            .Include(a => a.Vehicle)
+            .Where(a => activeOnly != true || a.ResolvedAt == null)
             .OrderByDescending(a => a.UpdatedAt)
             .Take(MaxResults)
             .ToListAsync(cancellationToken);

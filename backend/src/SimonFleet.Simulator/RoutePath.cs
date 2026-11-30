@@ -3,8 +3,8 @@ namespace SimonFleet.Simulator;
 public readonly record struct GeoPoint(double Latitude, double Longitude);
 
 /// <summary>
-/// Recorrido de ida y vuelta sobre una lista de puntos. Dada la distancia recorrida devuelve la
-/// posición interpolada, de modo que el vehículo se mueve de forma continua sobre el mapa.
+/// Ida y vuelta sobre una lista de puntos. Dada la distancia recorrida devuelve la posición
+/// interpolada, para que el vehículo se mueva de forma continua sobre el mapa.
 /// </summary>
 public sealed class RoutePath
 {
@@ -17,17 +17,13 @@ public sealed class RoutePath
     {
         ArgumentNullException.ThrowIfNull(waypoints);
         if (waypoints.Count < 2)
-        {
             throw new ArgumentException("Una ruta necesita al menos dos puntos.", nameof(waypoints));
-        }
 
         // Ida y vuelta: A → B → C → B → A.
         _points = [.. waypoints, .. waypoints.Reverse().Skip(1)];
         _cumulativeKm = new double[_points.Length];
         for (var i = 1; i < _points.Length; i++)
-        {
             _cumulativeKm[i] = _cumulativeKm[i - 1] + DistanceKm(_points[i - 1], _points[i]);
-        }
     }
 
     public double LengthKm => _cumulativeKm[^1];
@@ -36,21 +32,16 @@ public sealed class RoutePath
     {
         var lap = distanceKm % LengthKm;
         if (lap < 0)
-        {
             lap += LengthKm;
-        }
 
         var next = Array.FindIndex(_cumulativeKm, km => km >= lap);
         if (next <= 0)
-        {
             return _points[0];
-        }
 
         var segmentKm = _cumulativeKm[next] - _cumulativeKm[next - 1];
         var fraction = segmentKm > 0 ? (lap - _cumulativeKm[next - 1]) / segmentKm : 0;
         var from = _points[next - 1];
         var to = _points[next];
-
         return new GeoPoint(
             from.Latitude + (to.Latitude - from.Latitude) * fraction,
             from.Longitude + (to.Longitude - from.Longitude) * fraction);
@@ -63,7 +54,6 @@ public sealed class RoutePath
         var dLon = ToRadians(b.Longitude - a.Longitude);
         var h = Math.Pow(Math.Sin(dLat / 2), 2)
             + Math.Cos(ToRadians(a.Latitude)) * Math.Cos(ToRadians(b.Latitude)) * Math.Pow(Math.Sin(dLon / 2), 2);
-
         return 2 * EarthRadiusKm * Math.Asin(Math.Sqrt(h));
     }
 
@@ -107,6 +97,5 @@ public static class RouteCatalog
     public static RoutePath Get(string name) =>
         Routes.TryGetValue(name, out var waypoints)
             ? new RoutePath(waypoints)
-            : throw new ArgumentException(
-                $"Ruta desconocida '{name}'. Disponibles: {string.Join(", ", Routes.Keys)}.", nameof(name));
+            : throw new ArgumentException($"Ruta desconocida '{name}'. Disponibles: {string.Join(", ", Routes.Keys)}.", nameof(name));
 }

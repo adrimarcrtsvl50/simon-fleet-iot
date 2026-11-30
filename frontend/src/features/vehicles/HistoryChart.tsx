@@ -18,21 +18,24 @@ interface HistoryChartProps {
 
 const AXIS_TICK = { fill: 'var(--muted)', fontSize: 12 }
 
-/**
- * Gráfico de una sola serie: sin leyenda (el título ya dice qué se muestra), eje Y desde cero,
- * rejilla discreta y un cursor con el valor exacto al pasar el ratón.
- */
-export function HistoryChart({
-  title,
-  subtitle,
-  unit,
-  color,
-  points,
-  valueKey,
-  from,
-  to,
-  yMax,
-}: Readonly<HistoryChartProps>) {
+function ChartTooltip({ active, payload, valueKey, unit }: Readonly<{
+  active?: boolean
+  payload?: ReadonlyArray<{ payload?: ChartPoint }>
+  valueKey: HistoryChartProps['valueKey']
+  unit: string
+}>) {
+  const point = active ? payload?.[0]?.payload : undefined
+  if (!point) return null
+  return (
+    <div className="chart-tooltip">
+      <div className="muted">{formatTimeWithSeconds(point.t)}</div>
+      <div className="chart-tooltip__value">{formatDecimal(point[valueKey])} {unit}</div>
+    </div>
+  )
+}
+
+/** Una serie, sin leyenda: el título nombra la variable, el eje Y parte de cero y el cursor muestra el valor exacto. */
+export function HistoryChart({ title, subtitle, unit, color, points, valueKey, from, to, yMax }: Readonly<HistoryChartProps>) {
   return (
     <section className="chart" aria-label={title}>
       <h3 className="chart__title">
@@ -69,18 +72,7 @@ export function HistoryChart({
             <Tooltip
               cursor={{ stroke: 'var(--axis)', strokeWidth: 1 }}
               isAnimationActive={false}
-              content={({ active, payload }) => {
-                const point = active ? (payload?.[0]?.payload as ChartPoint | undefined) : undefined
-                if (!point) return null
-                return (
-                  <div className="chart-tooltip">
-                    <div className="muted">{formatTimeWithSeconds(point.t)}</div>
-                    <div className="chart-tooltip__value">
-                      {formatDecimal(point[valueKey])} {unit}
-                    </div>
-                  </div>
-                )
-              }}
+              content={<ChartTooltip valueKey={valueKey} unit={unit} />}
             />
             <Area
               type="linear"

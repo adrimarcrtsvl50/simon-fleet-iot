@@ -24,19 +24,10 @@ public interface IRealtimePublisher
 }
 
 /// <summary>
-/// Gestiona las conexiones WebSocket nativas y reparte los mensajes.
+/// Conexiones WebSocket. El primer mensaje es {"type":"auth","token":"..."} en menos de 5 s;
+/// el token no va en la URL. Después el servidor envía ready, vehicle y alert. El cliente envía ping y recibe pong.
+/// Cada conexión tiene una cola acotada: un cliente lento pierde mensajes viejos y no frena a los demás.
 /// </summary>
-/// <remarks>
-/// Protocolo (mensajes JSON de texto):
-/// <list type="bullet">
-/// <item>Cliente → <c>{"type":"auth","token":"..."}</c> como primer mensaje, en menos de 5 s.
-/// El token no viaja en la URL para que no quede en logs ni en el historial.</item>
-/// <item>Servidor → <c>{"type":"ready","role":"..."}</c>, y después <c>vehicle</c> y <c>alert</c>.</item>
-/// <item>Cliente → <c>{"type":"ping"}</c>; servidor → <c>{"type":"pong"}</c> (latido a nivel de aplicación).</item>
-/// </list>
-/// Cada conexión tiene su propia cola de salida acotada: un cliente lento pierde los mensajes más
-/// antiguos en lugar de frenar la ingesta o a los demás clientes.
-/// </remarks>
 public sealed class RealtimeHub : IRealtimePublisher
 {
     private const int MaxInboundMessageBytes = 8 * 1024;
@@ -72,31 +63,23 @@ public sealed class RealtimeHub : IRealtimePublisher
     public void PublishVehicle(Vehicle vehicle)
     {
         if (_clients.IsEmpty)
-        {
             return;
-        }
 
         // Se serializa una vez por rol, no una vez por cliente.
         var forAdmins = Serialize(new { type = "vehicle", vehicle = VehicleMapper.ToDto(vehicle, isAdmin: true) });
         var forUsers = Serialize(new { type = "vehicle", vehicle = VehicleMapper.ToDto(vehicle, isAdmin: false) });
-
         foreach (var client in _clients.Values)
-        {
             client.Enqueue(client.IsAdmin ? forAdmins : forUsers);
-        }
     }
 
     public void PublishAlert(Alert alert, Vehicle vehicle)
     {
         var payload = Serialize(new { type = "alert", alert = AlertMapper.ToDto(alert, vehicle) });
-
         foreach (var client in _clients.Values.Where(client => client.IsAdmin))
-        {
             client.Enqueue(payload);
-        }
     }
 
-    /// <summary>Atiende una conexión hasta que se cierra. La llama el endpoint <c>/ws</c>.</summary>
+    /// <summary>Atiende una conexión hasta que se cierra. La llama el endpoint /ws.</summary>
     public async Task RunAsync(WebSocket socket, CancellationToken requestAborted)
     {
         var claims = await AuthenticateAsync(socket, requestAborted);
@@ -127,8 +110,6 @@ public sealed class RealtimeHub : IRealtimePublisher
         {
             _clients.TryRemove(client.Id, out _);
             client.Complete();
-
-            // Cierre iniciado por el cliente: se vacía la cola y se responde al cierre con cortesía.
             if (socket.State == WebSocketState.CloseReceived)
             {
                 await Task.WhenAny(sending, Task.Delay(CloseTimeout, CancellationToken.None));
@@ -150,9 +131,7 @@ public sealed class RealtimeHub : IRealtimePublisher
         {
             var message = await ReceiveMessageAsync(socket, new byte[4096], timeout.Token);
             if (message is null)
-            {
                 return null;
-            }
 
             using var json = JsonDocument.Parse(message);
             var root = json.RootElement;
@@ -172,46 +151,31 @@ public sealed class RealtimeHub : IRealtimePublisher
         }
     }
 
-    /// <summary>
-    /// Comprueba que el usuario del token siga existiendo. Se hace una sola vez por conexión, no en
-    /// cada mensaje, así que cuesta una consulta por clave primaria.
-    /// </summary>
-    /// <remarks>
-    /// Un JWT es válido hasta que expira aunque su usuario se haya eliminado. Sin esta comprobación,
-    /// una sesión así seguía recibiendo datos en vivo y solo se descubría al intentar escribir
-    /// (reconocer una alerta devolvía 401). Rechazarla al conectar hace que el cliente pida iniciar
-    /// sesión de inmediato, y no en mitad de una acción.
-    /// </remarks>
+    /// <summary>Una consulta al conectar. Si el usuario ya no existe, el cliente vuelve a iniciar sesión.</summary>
     private async Task<bool> UserExistsAsync(JwtClaims claims, CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(claims.Subject, out var userId))
-        {
             return false;
-        }
 
         await using var scope = _scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FleetDbContext>();
         var exists = await db.Users.AnyAsync(user => user.Id == userId, cancellationToken);
         if (!exists)
-        {
             _logger.LogInformation("WebSocket rechazado: el usuario del token ya no existe.");
-        }
 
         return exists;
     }
 
-    private static async Task SendLoopAsync(Client client, CancellationToken cancellationToken)
+    private async Task SendLoopAsync(Client client, CancellationToken cancellationToken)
     {
         try
         {
             await foreach (var payload in client.Outbox.ReadAllAsync(cancellationToken))
-            {
                 await client.Socket.SendAsync(payload, WebSocketMessageType.Text, endOfMessage: true, cancellationToken);
-            }
         }
         catch (Exception exception) when (IsExpectedDisconnect(exception))
         {
-            // El cliente se fue o la conexión se canceló: termina el bucle sin más.
+            _logger.LogDebug(exception, "Envío WebSocket terminado: el cliente se desconectó.");
         }
     }
 
@@ -223,40 +187,31 @@ public sealed class RealtimeHub : IRealtimePublisher
             while (await ReceiveMessageAsync(client.Socket, buffer, cancellationToken) is { } message)
             {
                 if (IsPing(message))
-                {
                     client.Enqueue(_pong);
-                }
             }
         }
         catch (Exception exception) when (IsExpectedDisconnect(exception))
         {
-            // Igual que en el envío: una desconexión no es un error.
+            _logger.LogDebug(exception, "Recepción WebSocket terminada: el cliente se desconectó.");
         }
     }
 
-    /// <summary>Lee un mensaje completo. Devuelve <c>null</c> si el cliente cerró o envió algo inaceptable.</summary>
-    private static async Task<byte[]?> ReceiveMessageAsync(
-        WebSocket socket, byte[] buffer, CancellationToken cancellationToken)
+    /// <summary>Lee un mensaje completo. Devuelve null si el cliente cerró o envió algo inaceptable.</summary>
+    private static async Task<byte[]?> ReceiveMessageAsync(WebSocket socket, byte[] buffer, CancellationToken cancellationToken)
     {
         using var message = new MemoryStream();
         while (true)
         {
             var result = await socket.ReceiveAsync(buffer.AsMemory(), cancellationToken);
             if (result.MessageType != WebSocketMessageType.Text)
-            {
                 return null;
-            }
 
             await message.WriteAsync(buffer.AsMemory(0, result.Count), cancellationToken);
             if (message.Length > MaxInboundMessageBytes)
-            {
                 return null;
-            }
 
             if (result.EndOfMessage)
-            {
                 return message.ToArray();
-            }
         }
     }
 
@@ -276,12 +231,10 @@ public sealed class RealtimeHub : IRealtimePublisher
         }
     }
 
-    private static async Task TryCloseAsync(WebSocket socket, WebSocketCloseStatus status, string description)
+    private async Task TryCloseAsync(WebSocket socket, WebSocketCloseStatus status, string description)
     {
         if (socket.State is not (WebSocketState.Open or WebSocketState.CloseReceived))
-        {
             return;
-        }
 
         try
         {
@@ -290,7 +243,7 @@ public sealed class RealtimeHub : IRealtimePublisher
         }
         catch (Exception exception) when (IsExpectedDisconnect(exception))
         {
-            // Si ni siquiera se puede cerrar con cortesía, la conexión ya estaba perdida.
+            _logger.LogDebug(exception, "No se pudo cerrar el WebSocket: la conexión ya estaba perdida.");
         }
     }
 
@@ -302,22 +255,13 @@ public sealed class RealtimeHub : IRealtimePublisher
     private sealed class Client(WebSocket socket, bool isAdmin)
     {
         private readonly Channel<byte[]> _outbox = Channel.CreateBounded<byte[]>(
-            new BoundedChannelOptions(OutboxCapacity)
-            {
-                FullMode = BoundedChannelFullMode.DropOldest,
-                SingleReader = true,
-            });
+            new BoundedChannelOptions(OutboxCapacity) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
 
         public Guid Id { get; } = Guid.NewGuid();
-
         public WebSocket Socket { get; } = socket;
-
         public bool IsAdmin { get; } = isAdmin;
-
         public ChannelReader<byte[]> Outbox => _outbox.Reader;
-
         public void Enqueue(byte[] payload) => _outbox.Writer.TryWrite(payload);
-
         public void Complete() => _outbox.Writer.TryComplete();
     }
 }
@@ -326,8 +270,7 @@ public static class RealtimeEndpoint
 {
     public static IEndpointRouteBuilder MapRealtimeEndpoint(this IEndpointRouteBuilder app)
     {
-        // Sin RequireAuthorization: el navegador no puede enviar cabeceras en el handshake de un
-        // WebSocket, así que la autenticación se hace con el primer mensaje (ver RealtimeHub).
+        // El navegador no envía cabeceras en el handshake: la autenticación va en el primer mensaje.
         app.Map("/ws", async (HttpContext context, RealtimeHub hub) =>
         {
             if (!context.WebSockets.IsWebSocketRequest)

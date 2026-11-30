@@ -83,7 +83,7 @@ export function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
       )}
 
       <div className="filters">
-        <div className="segmented" role="group" aria-label="Periodo del histórico">
+        <fieldset className="segmented" aria-label="Periodo del histórico">
           {RANGES.map((option, index) => (
             <button
               key={option.label}
@@ -94,7 +94,7 @@ export function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
               {option.label}
             </button>
           ))}
-        </div>
+        </fieldset>
         <button type="button" className="button button--small" onClick={() => setShowTable((visible) => !visible)}>
           {showTable ? 'Ocultar tabla' : 'Ver datos en tabla'}
         </button>

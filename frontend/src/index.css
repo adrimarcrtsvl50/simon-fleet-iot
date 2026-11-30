@@ -376,15 +376,27 @@ input {
 }
 
 .meter {
+  display: block;
+  width: 100%;
   height: 8px;
   margin-top: 6px;
+  border: 0;
   border-radius: 4px;
   background: color-mix(in srgb, var(--meter-color, var(--accent)) 22%, var(--surface));
   overflow: hidden;
 }
 
-.meter__fill {
-  height: 100%;
+.meter::-webkit-meter-bar {
+  height: 8px;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--meter-color, var(--accent)) 22%, var(--surface));
+}
+
+.meter::-webkit-meter-optimum-value,
+.meter::-webkit-meter-suboptimum-value,
+.meter::-webkit-meter-even-less-good-value,
+.meter::-moz-meter-bar {
   border-radius: 4px;
   background: var(--meter-color, var(--accent));
 }
@@ -530,6 +542,8 @@ input {
 
 .segmented {
   display: inline-flex;
+  margin: 0;
+  min-inline-size: 0;
   padding: 2px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);

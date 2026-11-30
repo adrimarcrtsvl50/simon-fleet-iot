@@ -7,15 +7,11 @@ import { usePendingAcks } from '../../lib/hooks'
 import { acknowledgeAlert } from '../../sync/outbox'
 import type { Alert } from '../../types'
 
-/**
- * Panel de alertas predictivas. Solo existe para administradores: la ruta está oculta para el resto
- * y, además, el servidor nunca les envía alertas ni por REST (403) ni por WebSocket.
- */
+/** Solo administradores: la ruta está oculta y el servidor responde 403 al resto. */
 export function AlertsPage() {
   const [showResolved, setShowResolved] = useState(false)
   const alerts = useLiveQuery(() => db.alerts.orderBy('updatedAt').reverse().toArray(), [], [])
   const pendingAcks = usePendingAcks()
-
   const active = alerts.filter((alert) => !alert.resolvedAt)
   const visible = showResolved ? alerts : active
 
@@ -29,8 +25,8 @@ export function AlertsPage() {
           </p>
         </div>
         <label>
-          <input type="checkbox" checked={showResolved} onChange={(event) => setShowResolved(event.target.checked)} />{' '}
-          Mostrar resueltas
+          <input type="checkbox" checked={showResolved} onChange={(event) => setShowResolved(event.target.checked)} />
+          {' '}Mostrar resueltas
         </label>
       </header>
 
@@ -41,9 +37,7 @@ export function AlertsPage() {
         </div>
       ) : (
         <ul className="alert-list">
-          {visible.map((alert) => (
-            <AlertCard key={alert.id} alert={alert} state={stateOf(alert, pendingAcks)} />
-          ))}
+          {visible.map((alert) => <AlertCard key={alert.id} alert={alert} state={stateOf(alert, pendingAcks)} />)}
         </ul>
       )}
     </div>
@@ -73,12 +67,8 @@ function AlertCard({ alert, state }: Readonly<{ alert: Alert; state: AlertState 
           <AlertStatePill state={state} />
         </div>
       </div>
-
       {state === 'active' && (
-        // Funciona también sin conexión: el reconocimiento queda en la cola y se envía al reconectar.
-        <button type="button" className="button" onClick={() => void acknowledgeAlert(alert.id)}>
-          Reconocer
-        </button>
+        <button type="button" className="button" onClick={() => void acknowledgeAlert(alert.id)}>Reconocer</button>
       )}
     </li>
   )

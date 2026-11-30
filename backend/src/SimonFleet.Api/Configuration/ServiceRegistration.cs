@@ -15,11 +15,7 @@ using SimonFleet.Core.Fuel;
 
 namespace SimonFleet.Api.Configuration;
 
-/// <summary>
-/// Registro de dependencias, agrupado por responsabilidad. Toda la configuración se resuelve de forma
-/// diferida (patrón Options): nada se lee al construir el contenedor, de modo que los tests de
-/// integración pueden sustituirla sin tocar este código.
-/// </summary>
+/// <summary>Registro de dependencias. La configuración se lee al usarla, así los tests pueden sustituirla.</summary>
 public static class ServiceRegistration
 {
     public static IServiceCollection AddFleetSettings(this IServiceCollection services)
@@ -39,7 +35,6 @@ public static class ServiceRegistration
 
     public static IServiceCollection AddFleetDomain(this IServiceCollection services)
     {
-        // Servicios puros del dominio (SimonFleet.Core). Son singletons porque no guardan estado.
         services.AddSingleton(provider => new JwtService(
             provider.GetRequiredService<IOptions<JwtSettings>>().Value.ToJwtOptions(),
             provider.GetRequiredService<TimeProvider>()));
@@ -75,7 +70,6 @@ public static class ServiceRegistration
                 .AddAuthenticationSchemes(AuthSchemes.DeviceKey)
                 .RequireAuthenticatedUser());
 
-        // Freno a la fuerza bruta: ventana fija por IP sobre el endpoint de login.
         services.AddRateLimiter(limiter =>
         {
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -112,8 +106,6 @@ public static class ServiceRegistration
     {
         services.ConfigureHttpJsonOptions(json =>
         {
-            // Los enums viajan como texto ("warning", "critical") y un JSON al que le falten campos
-            // obligatorios se rechaza con 400 en lugar de rellenarse con ceros.
             json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase));
             json.SerializerOptions.RespectRequiredConstructorParameters = true;
             json.SerializerOptions.RespectNullableAnnotations = true;

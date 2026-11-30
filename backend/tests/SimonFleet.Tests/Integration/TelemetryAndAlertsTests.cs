@@ -40,7 +40,6 @@ public class TelemetryIngestionTests(FleetApiFactory factory)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(1, result.GetProperty("accepted").GetInt32());
-
         var truck = await GetTruckAsync();
         var last = truck.GetProperty("lastReading");
         Assert.Equal(now, last.GetProperty("recordedAt").GetDateTimeOffset());
@@ -58,7 +57,6 @@ public class TelemetryIngestionTests(FleetApiFactory factory)
 
         var first = await PostBatchAsync(device, batch);
         var retry = await PostBatchAsync(device, batch);
-
         Assert.Equal(11, first.GetProperty("accepted").GetInt32());
         Assert.Equal(0, first.GetProperty("duplicates").GetInt32());
         Assert.Equal(0, retry.GetProperty("accepted").GetInt32());
@@ -76,16 +74,15 @@ public class TelemetryIngestionTests(FleetApiFactory factory)
             readings = new[]
             {
                 Readings.One(Truck, now.AddSeconds(-30), fuelLiters: 100),
-                Readings.One(Truck, now, fuelLiters: 99.9, latitude: 95),            // latitud imposible
-                Readings.One("DEV-0000-NOPE", now, fuelLiters: 50),                  // dispositivo desconocido
-                Readings.One(Truck, now.AddHours(2), fuelLiters: 99),                // en el futuro
+                Readings.One(Truck, now, fuelLiters: 99.9, latitude: 95),
+                Readings.One("DEV-0000-NOPE", now, fuelLiters: 50),
+                Readings.One(Truck, now.AddHours(2), fuelLiters: 99),
                 Readings.One(Truck, now, fuelLiters: 99.8),
             },
         };
 
         var result = await PostBatchAsync(device, batch);
         var rejected = result.GetProperty("rejected").EnumerateArray().ToList();
-
         Assert.Equal(2, result.GetProperty("accepted").GetInt32());
         Assert.Equal([1, 2, 3], rejected.Select(r => r.GetProperty("index").GetInt32()));
         Assert.Contains("latitude", rejected[0].GetProperty("reason").GetString());
@@ -127,15 +124,13 @@ public class TelemetryIngestionTests(FleetApiFactory factory)
         using var missing = await user.GetAsync($"/api/vehicles/{Guid.NewGuid()}/telemetry");
         using var badRange = await user.GetAsync($"/api/vehicles/{truckId}/telemetry?maxPoints=0");
 
-        // Con margen de sobra salen las 81 lecturas; con maxPoints=10 se agrupan en 10 intervalos.
+        // Con margen salen las 81 lecturas; con maxPoints=10 se agrupan en unos 10 intervalos.
         Assert.Equal(81, full.GetArrayLength());
         Assert.InRange(sampled.GetArrayLength(), 9, 10);
-
         var times = sampled.EnumerateArray().Select(p => p.GetProperty("recordedAt").GetDateTimeOffset()).ToList();
         var fuel = sampled.EnumerateArray().Select(p => p.GetProperty("fuelLiters").GetDouble()).ToList();
         Assert.Equal(times.Order(), times);
         Assert.Equal(fuel.OrderDescending(), fuel);
-
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, badRange.StatusCode);
     }
@@ -168,11 +163,11 @@ public class PredictiveAlertTests(FleetApiFactory factory)
         using var admin = await factory.CreateClientForAsync(FleetApiFactory.AdminEmail);
         var end = Readings.Now().AddMinutes(-1);
 
-        // 1. Un vehículo con consumo normal (7 L/h y 50 L → 7 h de autonomía) no genera alertas.
+        // 7 L/h y 50 L son unas 7 h: no hay alerta.
         await Send(Readings.Series(FleetApiFactory.VanDeviceId, end, TimeSpan.FromMinutes(20), endFuel: 50, rateLph: 7));
         Assert.Empty(await ActiveAlerts());
 
-        // 2. Al camión le quedan 30 L y gasta 40 L/h → 0.75 h de autonomía: nace la alerta (warning).
+        // 30 L a 40 L/h son 0,75 h: nace la alerta en warning.
         await Send(Readings.Series(Truck, end.AddMinutes(-10), TimeSpan.FromMinutes(20), endFuel: 30, rateLph: 40));
         var alert = Assert.Single(await ActiveAlerts());
         Assert.Equal("lowFuelPredicted", alert.GetProperty("type").GetString());
@@ -181,17 +176,16 @@ public class PredictiveAlertTests(FleetApiFactory factory)
         Assert.Equal(Truck, alert.GetProperty("deviceId").GetString());
         var alertId = alert.GetProperty("id").GetGuid();
 
-        // 3. Cinco minutos más al mismo ritmo (26.7 L → 0.67 h): sigue habiendo UNA sola alerta.
+        // Cinco minutos más al mismo ritmo: sigue habiendo una sola alerta.
         await Send(Readings.Series(Truck, end.AddMinutes(-5), TimeSpan.FromMinutes(4.5), endFuel: 30 - 40 * 5 / 60d, rateLph: 40));
         Assert.Equal(alertId, Assert.Single(await ActiveAlerts()).GetProperty("id").GetGuid());
 
-        // 4. El consumo se dispara y quedan 18 L: menos de 30 min. La misma alerta se escala a crítica.
+        // Quedan 18 L: menos de 30 min. La misma alerta pasa a crítica.
         await Send(Readings.Series(Truck, end, TimeSpan.FromMinutes(4.5), endFuel: 18, rateLph: 104));
         var escalated = Assert.Single(await ActiveAlerts());
         Assert.Equal(alertId, escalated.GetProperty("id").GetGuid());
         Assert.Equal("critical", escalated.GetProperty("severity").GetString());
 
-        // 5. El administrador la reconoce; repetirlo no cambia nada (idempotente).
         using var ack = await admin.PostAsync($"/api/alerts/{alertId}/ack", null);
         var acknowledged = await ack.Content.ReadFromJsonAsync<JsonElement>();
         using var ackAgain = await admin.PostAsync($"/api/alerts/{alertId}/ack", null);
@@ -202,15 +196,12 @@ public class PredictiveAlertTests(FleetApiFactory factory)
             acknowledged.GetProperty("acknowledgedAt").GetDateTimeOffset(),
             acknowledgedAgain.GetProperty("acknowledgedAt").GetDateTimeOffset());
 
-        // 6. El vehículo reposta: la alerta se resuelve y deja de estar activa.
         await Send([Readings.One(Truck, end.AddSeconds(30), fuelLiters: 180)]);
         Assert.Empty(await ActiveAlerts());
-        var all = await admin.GetFromJsonAsync<JsonElement>("/api/alerts");
-        var resolved = Assert.Single(all.EnumerateArray());
+        var resolved = Assert.Single((await admin.GetFromJsonAsync<JsonElement>("/api/alerts")).EnumerateArray());
         Assert.NotEqual(JsonValueKind.Null, resolved.GetProperty("resolvedAt").ValueKind);
 
         Task Send(object[] readings) => TelemetryIngestionTests.PostBatchAsync(device, new { readings });
-
         async Task<List<JsonElement>> ActiveAlerts() =>
             (await admin.GetFromJsonAsync<JsonElement>("/api/alerts?activeOnly=true")).EnumerateArray().ToList();
     }
@@ -219,16 +210,14 @@ public class PredictiveAlertTests(FleetApiFactory factory)
     public async Task Reconocer_una_alerta_inexistente_devuelve_404()
     {
         using var admin = await factory.CreateClientForAsync(FleetApiFactory.AdminEmail);
-
         using var response = await admin.PostAsync($"/api/alerts/{Guid.NewGuid()}/ack", null);
-
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
     public async Task Un_token_valido_de_un_usuario_que_ya_no_existe_no_puede_escribir()
     {
-        // Caso real: se reinicia la base de datos y un navegador conserva la sesión del usuario anterior.
+        // La base se reinició y el navegador conserva la sesión anterior.
         await factory.ResetTelemetryAsync();
         using var device = factory.CreateDeviceClient();
         using var admin = await factory.CreateClientForAsync(FleetApiFactory.AdminEmail);
@@ -236,8 +225,7 @@ public class PredictiveAlertTests(FleetApiFactory factory)
         {
             readings = Readings.Series(Truck, Readings.Now(), TimeSpan.FromMinutes(20), endFuel: 30, rateLph: 40),
         });
-        var alerts = await admin.GetFromJsonAsync<JsonElement>("/api/alerts?activeOnly=true");
-        var alertId = alerts[0].GetProperty("id").GetGuid();
+        var alertId = (await admin.GetFromJsonAsync<JsonElement>("/api/alerts?activeOnly=true"))[0].GetProperty("id").GetGuid();
 
         var orphanToken = new JwtService(new JwtOptions { Secret = FleetApiFactory.JwtSecret }, TimeProvider.System)
             .CreateToken(Guid.NewGuid().ToString(), FleetApiFactory.AdminEmail, Roles.Admin).Token;
@@ -248,21 +236,18 @@ public class PredictiveAlertTests(FleetApiFactory factory)
         using var push = await orphan.PostAsJsonAsync("/api/push-tokens", new { token = "ExponentPushToken[abcdefghij0123456789]" });
         using var read = await orphan.GetAsync("/api/vehicles");
 
-        // 401 (vuelve a iniciar sesión), no un error 500 por integridad referencial.
+        // 401 al escribir. Leer sigue aceptando el token hasta que expire: un JWT no tiene estado.
         Assert.Equal(HttpStatusCode.Unauthorized, ack.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, push.StatusCode);
-        // Las lecturas siguen aceptando el token hasta que expire: es el margen asumido de un JWT sin estado.
         Assert.Equal(HttpStatusCode.OK, read.StatusCode);
-
-        var after = await admin.GetFromJsonAsync<JsonElement>("/api/alerts?activeOnly=true");
-        Assert.Equal(JsonValueKind.Null, after[0].GetProperty("acknowledgedAt").ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await admin.GetFromJsonAsync<JsonElement>("/api/alerts?activeOnly=true"))[0]
+            .GetProperty("acknowledgedAt").ValueKind);
     }
 
     [Fact]
     public async Task Una_sesion_anterior_a_recrear_la_base_de_datos_puede_seguir_escribiendo()
     {
-        // Caso real: «docker compose down -v» con el navegador abierto. El usuario de demostración renace
-        // con el mismo identificador, así que el token que emitió la base de datos anterior sigue sirviendo.
+        // docker compose down -v recrea al administrador con el mismo identificador, así que el token anterior sigue sirviendo.
         await factory.ResetTelemetryAsync();
         using var device = factory.CreateDeviceClient();
         await TelemetryIngestionTests.PostBatchAsync(device, new
@@ -271,10 +256,7 @@ public class PredictiveAlertTests(FleetApiFactory factory)
         });
 
         var previousToken = new JwtService(new JwtOptions { Secret = FleetApiFactory.JwtSecret }, TimeProvider.System)
-            .CreateToken(
-                DatabaseInitializer.SeedUserId(FleetApiFactory.AdminEmail).ToString(),
-                FleetApiFactory.AdminEmail,
-                Roles.Admin)
+            .CreateToken(DatabaseInitializer.SeedUserId(FleetApiFactory.AdminEmail).ToString(), FleetApiFactory.AdminEmail, Roles.Admin)
             .Token;
         using var previous = factory.CreateClient();
         previous.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", previousToken);
@@ -282,7 +264,6 @@ public class PredictiveAlertTests(FleetApiFactory factory)
         var alerts = await previous.GetFromJsonAsync<JsonElement>("/api/alerts?activeOnly=true");
         using var ack = await previous.PostAsync($"/api/alerts/{alerts[0].GetProperty("id").GetGuid()}/ack", null);
         var acknowledged = await ack.Content.ReadFromJsonAsync<JsonElement>();
-
         Assert.Equal(HttpStatusCode.OK, ack.StatusCode);
         Assert.NotEqual(JsonValueKind.Null, acknowledged.GetProperty("acknowledgedAt").ValueKind);
     }

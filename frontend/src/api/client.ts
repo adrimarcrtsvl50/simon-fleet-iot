@@ -27,7 +27,6 @@ export class NetworkError extends Error {
 }
 
 const REQUEST_TIMEOUT_MS = 10_000
-
 let onUnauthorized: () => void = () => {}
 
 /** La capa de sesión se suscribe aquí para enterarse de que el servidor rechazó el token. */
@@ -47,8 +46,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const headers: Record<string, string> = { accept: 'application/json' }
   if (body !== undefined) headers['content-type'] = 'application/json'
 
-  // El token se lee del almacén de sesión en cada petición (no de un estado de React), así nunca
-  // sale una petición sin él por un problema de orden de inicialización.
+  // El token se lee en cada petición, no de un estado de React, para no salir sin él al iniciar.
   const token = authenticated ? (loadSession()?.accessToken ?? null) : null
   if (token) headers.authorization = `Bearer ${token}`
 
@@ -64,11 +62,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     throw new NetworkError(error)
   }
 
-  // Solo cuenta como sesión caducada si el token rechazado sigue siendo el vigente: una respuesta
-  // tardía de una sesión anterior no debe cerrar la actual.
+  // Solo cierra la sesión si el token rechazado sigue siendo el vigente.
   if (response.status === 401 && token && token === loadSession()?.accessToken) onUnauthorized()
   if (!response.ok) throw new ApiError(response.status, await readProblem(response))
-
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
 }
 
@@ -85,20 +81,12 @@ async function readProblem(response: Response): Promise<string> {
 export const api = {
   login: (email: string, password: string) =>
     request<Session>('/api/auth/login', { method: 'POST', body: { email, password }, authenticated: false }),
-
   vehicles: () => request<Vehicle[]>('/api/vehicles'),
-
   history: (vehicleId: string, from: Date, to: Date, maxPoints: number) => {
-    const query = new URLSearchParams({
-      from: from.toISOString(),
-      to: to.toISOString(),
-      maxPoints: String(maxPoints),
-    })
+    const query = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), maxPoints: String(maxPoints) })
     return request<Reading[]>(`/api/vehicles/${vehicleId}/telemetry?${query}`)
   },
-
   /** Instantánea de las alertas más recientes (activas y resueltas). */
   alerts: () => request<Alert[]>('/api/alerts'),
-
   acknowledgeAlert: (alertId: string) => request<Alert>(`/api/alerts/${alertId}/ack`, { method: 'POST' }),
 }

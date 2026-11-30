@@ -3,22 +3,12 @@ import type { TelemetryPoint } from '../types'
 import { downsample } from './downsample'
 import { formatAgo, formatAutonomy } from './format'
 
-const point = (t: number, speedKmh: number, fuelLiters: number): TelemetryPoint => ({
-  vehicleId: 'v',
-  t,
-  latitude: 0,
-  longitude: 0,
-  speedKmh,
-  fuelLiters,
-  temperatureC: 90,
-})
+const point = (t: number, speedKmh: number, fuelLiters: number): TelemetryPoint =>
+  ({ vehicleId: 'v', t, latitude: 0, longitude: 0, speedKmh, fuelLiters, temperatureC: 90 })
 
 describe('downsample', () => {
   it('promedia las lecturas que caen en el mismo intervalo', () => {
-    const points = [point(0, 10, 50), point(400, 30, 48), point(1500, 60, 40)]
-
-    const result = downsample(points, 0, 2000, 2)
-
+    const result = downsample([point(0, 10, 50), point(400, 30, 48), point(1500, 60, 40)], 0, 2000, 2)
     expect(result).toHaveLength(2)
     expect(result[0]).toMatchObject({ speedKmh: 20, fuelLiters: 49 })
     expect(result[1]).toMatchObject({ speedKmh: 60, fuelLiters: 40 })
@@ -26,21 +16,17 @@ describe('downsample', () => {
 
   it('nunca devuelve más puntos que el máximo pedido', () => {
     const points = Array.from({ length: 5000 }, (_, index) => point(index * 100, index % 60, 50))
-
     expect(downsample(points, 0, 500_000, 240).length).toBeLessThanOrEqual(240)
   })
 
   it('devuelve los puntos ordenados en el tiempo aunque lleguen desordenados', () => {
     const result = downsample([point(900, 1, 1), point(100, 2, 2), point(500, 3, 3)], 0, 1000, 10)
-
     expect(result.map((item) => item.t)).toEqual(result.map((item) => item.t).sort((a, b) => a - b))
     expect(result).toHaveLength(3)
   })
 
   it('ignora lo que queda fuera del rango y no inventa puntos vacíos', () => {
-    const result = downsample([point(-10, 1, 1), point(5000, 2, 2), point(500, 3, 3)], 0, 1000, 10)
-
-    expect(result).toHaveLength(1)
+    expect(downsample([point(-10, 1, 1), point(5000, 2, 2), point(500, 3, 3)], 0, 1000, 10)).toHaveLength(1)
     expect(downsample([], 0, 1000, 10)).toEqual([])
     expect(downsample([point(1, 1, 1)], 1000, 0, 10)).toEqual([])
   })
@@ -56,7 +42,6 @@ describe('formato', () => {
 
   it('expresa la antigüedad de un dato de forma legible', () => {
     const now = 1_000_000_000
-
     expect(formatAgo(now - 5000, now)).toBe('hace 5 s')
     expect(formatAgo(now - 3 * 60_000, now)).toBe('hace 3 min')
     expect(formatAgo(now - 2 * 3_600_000, now)).toBe('hace 2 h')

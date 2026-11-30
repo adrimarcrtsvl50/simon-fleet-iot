@@ -22,19 +22,15 @@ let state: ConnectionState = {
 }
 const listeners = new Set<Listener>()
 
-/** Pequeño almacén observable: el estado de conexión lo consultan varios componentes sin relación entre sí. */
+/** Estado de conexión compartido por componentes que no se conocen entre sí. */
 export const connectionStore = {
   get: (): ConnectionState => state,
-
   set(patch: Partial<ConnectionState>): void {
     const next = { ...state, ...patch }
-    const changed = (Object.keys(next) as (keyof ConnectionState)[]).some((key) => next[key] !== state[key])
-    if (!changed) return
-
+    if ((Object.keys(next) as (keyof ConnectionState)[]).every((key) => next[key] === state[key])) return
     state = next
     listeners.forEach((listener) => listener())
   },
-
   subscribe(listener: Listener): () => void {
     listeners.add(listener)
     return () => listeners.delete(listener)
@@ -45,7 +41,6 @@ export function connectionLevel(current: ConnectionState): ConnectionLevel {
   if (!current.online) return 'offline'
   return current.realtime === 'open' ? 'online' : 'reconnecting'
 }
-
 export function useConnection(): ConnectionState {
   return useSyncExternalStore(connectionStore.subscribe, connectionStore.get)
 }

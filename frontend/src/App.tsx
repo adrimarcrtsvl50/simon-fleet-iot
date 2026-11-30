@@ -7,13 +7,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { SyncProvider } from './sync/SyncProvider'
 
-/**
- * Árbol de la aplicación web.
- *
- * AuthProvider guarda la sesión (JWT en localStorage).
- * SyncProvider, solo con sesión, llena IndexedDB por REST y la mantiene al día por WebSocket.
- * Las pantallas no llaman a la API: leen de esa base local, así siguen funcionando sin red.
- */
+/** Sesión en localStorage; con sesión, IndexedDB se llena por REST y se actualiza por WebSocket. Las pantallas leen esa base. */
 export function App() {
   return (
     <BrowserRouter>
@@ -22,27 +16,12 @@ export function App() {
           <Routes>
             {/* Pública: el login no exige token. */}
             <Route path="/login" element={<LoginPage />} />
-            {/* El resto exige sesión. AppLayout es el marco (barra, avisos) y Outlet pinta la página. */}
-            <Route
-              element={
-                <RequireAuth>
-                  <AppLayout />
-                </RequireAuth>
-              }
-            >
-              {/* /  Mapa y lista de la flota. */}
+            {/* El resto exige sesión. AppLayout es el marco y Outlet pinta la página. */}
+            <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
               <Route index element={<DashboardPage />} />
-              {/* /alertas  Solo administradores. El servidor también rechaza a los demás con 403. */}
-              <Route
-                path="alertas"
-                element={
-                  <RequireRole role="admin">
-                    <AlertsPage />
-                  </RequireRole>
-                }
-              />
+              {/* /alertas solo administradores. El servidor también responde 403 al resto. */}
+              <Route path="alertas" element={<RequireRole role="admin"><AlertsPage /></RequireRole>} />
             </Route>
-            {/* Cualquier otra URL vuelve al panel. */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </SyncProvider>

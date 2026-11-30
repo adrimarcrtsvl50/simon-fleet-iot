@@ -16,23 +16,10 @@ function renderApp(initialPath: string) {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<p>Pantalla de login</p>} />
-          <Route
-            path="/"
-            element={
-              <RequireAuth>
-                <p>Panel de flota</p>
-              </RequireAuth>
-            }
-          />
+          <Route path="/" element={<RequireAuth><p>Panel de flota</p></RequireAuth>} />
           <Route
             path="/alertas"
-            element={
-              <RequireAuth>
-                <RequireRole role="admin">
-                  <p>Alertas predictivas</p>
-                </RequireRole>
-              </RequireAuth>
-            }
+            element={<RequireAuth><RequireRole role="admin"><p>Alertas predictivas</p></RequireRole></RequireAuth>}
           />
         </Routes>
       </AuthProvider>
@@ -43,23 +30,18 @@ function renderApp(initialPath: string) {
 describe('protección de rutas', () => {
   it('sin sesión redirige al login', () => {
     renderApp('/')
-
     expect(screen.getByText('Pantalla de login')).toBeInTheDocument()
   })
 
   it('un administrador puede abrir el panel de alertas', () => {
     saveSession(makeSession('admin'))
-
     renderApp('/alertas')
-
     expect(screen.getByText('Alertas predictivas')).toBeInTheDocument()
   })
 
   it('un operador no ve las alertas aunque escriba la URL', () => {
     saveSession(makeSession('user'))
-
     renderApp('/alertas')
-
     expect(screen.queryByText('Alertas predictivas')).not.toBeInTheDocument()
     expect(screen.getByText('Panel de flota')).toBeInTheDocument()
   })
@@ -69,17 +51,14 @@ describe('almacén de sesión', () => {
   it('descarta datos corruptos o con un rol desconocido', () => {
     localStorage.setItem('simonfleet.session', '{no es json')
     expect(loadSession()).toBeNull()
-
-    localStorage.setItem(
-      'simonfleet.session',
-      JSON.stringify({ ...makeSession(), user: { id: '1', email: 'a@b.co', role: 'root' } }),
-    )
+    localStorage.setItem('simonfleet.session', JSON.stringify({
+      ...makeSession(), user: { id: '1', email: 'a@b.co', role: 'root' },
+    }))
     expect(loadSession()).toBeNull()
   })
 
   it('detecta una sesión caducada', () => {
     const session = makeSession()
-
     expect(isExpired(session)).toBe(false)
     expect(isExpired(session, Date.now() + 2 * 60 * 60 * 1000)).toBe(true)
   })
@@ -92,9 +71,7 @@ describe('cliente de la API', () => {
   it('adjunta el token de la sesión guardada', async () => {
     saveSession(makeSession('user'))
     const fetchMock = respond(200, [])
-
     await api.vehicles()
-
     const headers = fetchMock.mock.calls[0][1]?.headers as Record<string, string>
     expect(headers.authorization).toBe('Bearer token-user')
   })
@@ -102,9 +79,7 @@ describe('cliente de la API', () => {
   it('el login no envía ningún token', async () => {
     saveSession(makeSession('user'))
     const fetchMock = respond(200, makeSession('admin'))
-
     await api.login('admin@simonfleet.test', 'x')
-
     const headers = fetchMock.mock.calls[0][1]?.headers as Record<string, string>
     expect(headers.authorization).toBeUndefined()
   })
@@ -114,9 +89,7 @@ describe('cliente de la API', () => {
     setUnauthorizedHandler(onUnauthorized)
     saveSession(makeSession('user'))
     respond(401)
-
     await expect(api.vehicles()).rejects.toBeInstanceOf(ApiError)
-
     expect(onUnauthorized).toHaveBeenCalledOnce()
   })
 
@@ -124,15 +97,12 @@ describe('cliente de la API', () => {
     const onUnauthorized = vi.fn()
     setUnauthorizedHandler(onUnauthorized)
     respond(401)
-
     await expect(api.vehicles()).rejects.toMatchObject({ status: 401 })
-
     expect(onUnauthorized).not.toHaveBeenCalled()
   })
 
   it('devuelve el detalle del error que envía el servidor', async () => {
     respond(422, { title: 'Lectura rechazada.', detail: 'latitude: fuera de rango' })
-
     await expect(api.vehicles()).rejects.toMatchObject({ status: 422, message: 'latitude: fuera de rango' })
   })
 })
@@ -148,12 +118,7 @@ function Harness() {
   )
 }
 
-const renderHarness = () =>
-  render(
-    <AuthProvider>
-      <Harness />
-    </AuthProvider>,
-  )
+const renderHarness = () => render(<AuthProvider><Harness /></AuthProvider>)
 
 describe('inicio y cierre de sesión', () => {
   beforeEach(async () => {
@@ -167,7 +132,6 @@ describe('inicio y cierre de sesión', () => {
     renderHarness()
 
     await userEvent.click(screen.getByText('Salir'))
-
     await waitFor(() => expect(screen.getByText('Sin sesión')).toBeInTheDocument())
     await waitFor(async () => expect(await db.vehicles.count()).toBe(0))
     expect(await db.alerts.count()).toBe(0)
@@ -181,7 +145,6 @@ describe('inicio y cierre de sesión', () => {
     renderHarness()
 
     await userEvent.click(screen.getByText('Entrar'))
-
     await waitFor(() => expect(screen.getByText('Sesión de user')).toBeInTheDocument())
     expect(await db.alerts.count()).toBe(0)
     expect(await getMeta(META.ownerUserId)).toBe('id-user')
@@ -194,7 +157,6 @@ describe('inicio y cierre de sesión', () => {
     renderHarness()
 
     await userEvent.click(screen.getByText('Entrar'))
-
     await waitFor(() => expect(screen.getByText('Sesión de admin')).toBeInTheDocument())
     expect(await db.outbox.count()).toBe(1)
   })

@@ -16,10 +16,7 @@ public sealed class SimulatorOptions
     [Range(1, 300)]
     public int IntervalSeconds { get; set; } = 5;
 
-    /// <summary>
-    /// Minutos de historia que se envían al arrancar, como haría un dispositivo que recupera la
-    /// conexión. Sirve para que los gráficos y la predicción tengan datos desde el primer momento.
-    /// </summary>
+    /// <summary>Minutos de historia al arrancar, para que los gráficos y la predicción tengan datos desde el inicio.</summary>
     [Range(0, 1_440)]
     public int BackfillMinutes { get; set; } = 30;
 
@@ -38,18 +35,13 @@ public sealed class SimulatedVehicleOptions
 {
     public string DeviceId { get; set; } = string.Empty;
 
-    /// <summary>Nombre de una de las rutas de <see cref="RouteCatalog"/>.</summary>
+    /// <summary>Nombre de una ruta de RouteCatalog.</summary>
     public string Route { get; set; } = string.Empty;
 
     public double CruiseSpeedKmh { get; set; } = 40;
-
     public double TankCapacityLiters { get; set; } = 60;
-
     public double ConsumptionLph { get; set; } = 7;
 
-    /// <summary>
-    /// Horas de autonomía que le quedan al vehículo cuando el simulador empieza a emitir en vivo.
-    /// Un valor ligeramente por encima de 1 hace que la alerta predictiva salte a los pocos minutos.
-    /// </summary>
+    /// <summary>Horas de autonomía al empezar en vivo. Un valor apenas por encima de 1 dispara la alerta a los pocos minutos.</summary>
     public double StartAutonomyHours { get; set; } = 5;
 }

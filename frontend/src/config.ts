@@ -1,5 +1,6 @@
 const apiUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:5080'
 
+/** Quita las barras finales con un bucle: la expresión regular equivalente la marca Sonar (S5852). */
 function withoutTrailingSlashes(url: string): string {
   let end = url.length
   while (end > 0 && url[end - 1] === '/') end--

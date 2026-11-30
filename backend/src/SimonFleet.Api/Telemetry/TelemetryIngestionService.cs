@@ -9,33 +9,23 @@ using SimonFleet.Core.Telemetry;
 
 namespace SimonFleet.Api.Telemetry;
 
-/// <summary>Lectura que no se guardó.</summary>
-/// <param name="Index">Posición de la lectura dentro del lote, empezando en 0.</param>
-/// <param name="DeviceId">Identificador de dispositivo que traía la lectura.</param>
-/// <param name="Reason">Por qué se rechazó: validación o dispositivo desconocido.</param>
+/// <summary>Lectura que no se guardó. Los campos se describen en la documentación de la API.</summary>
 public sealed record RejectedReading(int Index, string DeviceId, string Reason);
 
-/// <param name="Accepted">Lecturas nuevas guardadas.</param>
-/// <param name="Duplicates">Lecturas que ya existían (reintentos) y se ignoraron.</param>
-/// <param name="Rejected">Lecturas inválidas o de dispositivos desconocidos, con su posición en el lote.</param>
+/// <summary>Resultado del lote: guardadas, repetidas y rechazadas.</summary>
 public sealed record IngestResult(int Accepted, int Duplicates, IReadOnlyList<RejectedReading> Rejected);
 
-/// <summary>
-/// Caso de uso central del backend: guarda lecturas, recalcula el estado y la predicción de cada
-/// vehículo afectado, mantiene sus alertas y avisa a los clientes conectados.
-/// </summary>
+/// <summary>Guarda lecturas, recalcula la predicción y las alertas, y avisa a los clientes conectados.</summary>
 public sealed class TelemetryIngestionService(
     FleetDbContext db,
     FuelPredictor predictor,
     LowFuelAlertPolicy alertPolicy,
-    FuelPredictorOptions fuelOptions,
     IRealtimePublisher realtime,
     IPushNotifier push,
     TimeProvider time,
     ILogger<TelemetryIngestionService> logger)
 {
-    public async Task<IngestResult> IngestAsync(
-        IReadOnlyList<TelemetryInput> readings, CancellationToken cancellationToken)
+    public async Task<IngestResult> IngestAsync(IReadOnlyList<TelemetryInput> readings, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         var rejected = new List<RejectedReading>();
@@ -45,27 +35,20 @@ public sealed class TelemetryIngestionService(
         {
             var errors = TelemetryValidator.Validate(readings[index], now);
             if (errors.Count == 0)
-            {
                 valid.Add((index, readings[index]));
-            }
             else
-            {
-                var reason = string.Join(" ", errors.Select(error => $"{error.Field}: {error.Message}"));
-                rejected.Add(new RejectedReading(index, readings[index].DeviceId, reason));
-            }
+                rejected.Add(new RejectedReading(index, readings[index].DeviceId, string.Join(" ", errors.Select(error => $"{error.Field}: {error.Message}"))));
         }
 
         var byDevice = valid.ToLookup(item => item.Reading.DeviceId);
         var deviceIds = byDevice.Select(group => group.Key).ToArray();
 
-        // El lote completo se guarda en una transacción: lecturas, estado y alertas quedan coherentes.
-        // La estrategia de ejecución reintenta el bloque completo ante fallos transitorios de conexión.
+        // Una transacción para lecturas, estado y alertas. Se reintenta el bloque ante un corte breve.
         var strategy = db.Database.CreateExecutionStrategy();
         var (inserted, changes, knownDevices) = await strategy.ExecuteAsync(async () =>
         {
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
             var vehicles = await db.Vehicles
                 .Include(v => v.State)
                 .Where(v => deviceIds.Contains(v.DeviceId))
@@ -78,12 +61,8 @@ public sealed class TelemetryIngestionService(
                 var deviceReadings = byDevice[deviceId].Select(item => item.Reading).ToList();
                 var count = await InsertReadingsAsync(vehicle.Id, deviceReadings, now, cancellationToken);
                 insertedCount += count;
-
-                // Si solo había duplicados no cambió nada: no hay que recalcular ni notificar.
                 if (count > 0)
-                {
                     vehicleChanges.Add(await RefreshVehicleAsync(vehicle, now, cancellationToken));
-                }
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -95,33 +74,21 @@ public sealed class TelemetryIngestionService(
         foreach (var (index, reading) in valid)
         {
             if (knownDevices.Contains(reading.DeviceId))
-            {
                 knownCount++;
-            }
             else
-            {
                 rejected.Add(new RejectedReading(index, reading.DeviceId, "Dispositivo no registrado."));
-            }
         }
 
-        // Las notificaciones salen solo después de confirmar la transacción.
         foreach (var change in changes)
-        {
             Notify(change);
-        }
 
         if (rejected.Count > 0)
-        {
             logger.LogWarning("Ingesta: {Rejected} de {Total} lecturas rechazadas.", rejected.Count, readings.Count);
-        }
 
         return new IngestResult(inserted, knownCount - inserted, rejected.OrderBy(item => item.Index).ToList());
     }
 
-    /// <summary>
-    /// Inserta el lote en una sola sentencia. <c>ON CONFLICT DO NOTHING</c> sobre el índice único
-    /// (vehículo, instante) hace que reenviar las mismas lecturas no cree duplicados.
-    /// </summary>
+    /// <summary>Una sentencia con ON CONFLICT DO NOTHING: reenviar el mismo instante no duplica la lectura.</summary>
     private Task<int> InsertReadingsAsync(
         Guid vehicleId, List<TelemetryInput> readings, DateTimeOffset receivedAt, CancellationToken cancellationToken)
     {
@@ -142,27 +109,22 @@ public sealed class TelemetryIngestionService(
             """, cancellationToken);
     }
 
-    /// <summary>Recalcula último estado, predicción y alerta de un vehículo a partir de lo guardado.</summary>
-    private async Task<VehicleChange> RefreshVehicleAsync(
-        Vehicle vehicle, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>Recalcula último estado, predicción y alerta a partir de lo guardado.</summary>
+    private async Task<VehicleChange> RefreshVehicleAsync(Vehicle vehicle, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var latest = await db.TelemetryReadings
-            .AsNoTracking()
+        var latest = await db.TelemetryReadings.AsNoTracking()
             .Where(r => r.VehicleId == vehicle.Id)
             .OrderByDescending(r => r.RecordedAt)
             .FirstAsync(cancellationToken);
 
-        var windowStart = latest.RecordedAt - fuelOptions.Window;
-        var window = await db.TelemetryReadings
-            .AsNoTracking()
+        var windowStart = latest.RecordedAt - predictor.Window;
+        var window = await db.TelemetryReadings.AsNoTracking()
             .Where(r => r.VehicleId == vehicle.Id && r.RecordedAt >= windowStart)
             .OrderBy(r => r.RecordedAt)
             .Select(r => new { r.RecordedAt, r.FuelLiters })
             .ToListAsync(cancellationToken);
 
-        var prediction = predictor.Predict(
-            window.Select(r => new FuelSample(r.RecordedAt, r.FuelLiters)), vehicle.TankCapacityLiters);
-
+        var prediction = predictor.Predict(window.Select(r => new FuelSample(r.RecordedAt, r.FuelLiters)), vehicle.TankCapacityLiters);
         if (vehicle.State is null)
         {
             vehicle.State = new VehicleState { VehicleId = vehicle.Id };
@@ -210,7 +172,6 @@ public sealed class TelemetryIngestionService(
                 };
                 db.Alerts.Add(created);
                 return (created, true);
-
             case AlertAction.Escalate:
                 active!.Severity = decision.Severity!.Value;
                 active.Message = Describe(prediction);
@@ -218,12 +179,10 @@ public sealed class TelemetryIngestionService(
                 active.FuelLiters = prediction.CurrentFuelLiters;
                 active.UpdatedAt = now;
                 return (active, true);
-
             case AlertAction.Resolve:
                 active!.ResolvedAt = now;
                 active.UpdatedAt = now;
                 return (active, false);
-
             default:
                 return (null, false);
         }
@@ -232,17 +191,12 @@ public sealed class TelemetryIngestionService(
     private void Notify(VehicleChange change)
     {
         realtime.PublishVehicle(change.Vehicle);
-
         if (change.Alert is null)
-        {
             return;
-        }
 
         realtime.PublishAlert(change.Alert, change.Vehicle);
         if (change.IsNewRisk)
-        {
             push.NotifyAlert(change.Alert, change.Vehicle);
-        }
     }
 
     private static string Describe(FuelPrediction prediction) => string.Create(

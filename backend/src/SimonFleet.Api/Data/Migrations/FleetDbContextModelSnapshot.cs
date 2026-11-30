@@ -23,348 +23,146 @@ namespace SimonFleet.Api.Data.Migrations
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("SimonFleet.Api.Data.Entities.Alert", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset?>("AcknowledgedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("acknowledged_at");
-
-                    b.Property<Guid?>("AcknowledgedByUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("acknowledged_by_user_id");
-
-                    b.Property<double?>("AutonomyHours")
-                        .HasColumnType("double precision")
-                        .HasColumnName("autonomy_hours");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<double?>("FuelLiters")
-                        .HasColumnType("double precision")
-                        .HasColumnName("fuel_liters");
-
-                    b.Property<string>("Message")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("message");
-
-                    b.Property<DateTimeOffset?>("ResolvedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("resolved_at");
-
-                    b.Property<string>("Severity")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("severity");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("type");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<Guid>("VehicleId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("vehicle_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_alerts");
-
-                    b.HasIndex("AcknowledgedByUserId")
-                        .HasDatabaseName("ix_alerts_acknowledged_by_user_id");
-
-                    b.HasIndex("UpdatedAt")
-                        .HasDatabaseName("ix_alerts_updated_at");
-
-                    b.HasIndex("VehicleId", "Type")
-                        .IsUnique()
-                        .HasDatabaseName("ix_alerts_vehicle_id_type")
-                        .HasFilter("resolved_at IS NULL");
-
-                    b.ToTable("alerts", (string)null);
-                });
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid").HasColumnName("id");
+                b.Property<DateTimeOffset?>("AcknowledgedAt").HasColumnType("timestamp with time zone").HasColumnName("acknowledged_at");
+                b.Property<Guid?>("AcknowledgedByUserId").HasColumnType("uuid").HasColumnName("acknowledged_by_user_id");
+                b.Property<double?>("AutonomyHours").HasColumnType("double precision").HasColumnName("autonomy_hours");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                b.Property<double?>("FuelLiters").HasColumnType("double precision").HasColumnName("fuel_liters");
+                b.Property<string>("Message").IsRequired().HasMaxLength(300).HasColumnType("character varying(300)").HasColumnName("message");
+                b.Property<DateTimeOffset?>("ResolvedAt").HasColumnType("timestamp with time zone").HasColumnName("resolved_at");
+                b.Property<string>("Severity").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("severity");
+                b.Property<string>("Type").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("type");
+                b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+                b.Property<Guid>("VehicleId").HasColumnType("uuid").HasColumnName("vehicle_id");
+                b.HasKey("Id").HasName("pk_alerts");
+                b.HasIndex("AcknowledgedByUserId").HasDatabaseName("ix_alerts_acknowledged_by_user_id");
+                b.HasIndex("UpdatedAt").HasDatabaseName("ix_alerts_updated_at");
+                b.HasIndex("VehicleId", "Type").IsUnique().HasDatabaseName("ix_alerts_vehicle_id_type").HasFilter("resolved_at IS NULL");
+                b.ToTable("alerts", (string)null);
+            });
 
             modelBuilder.Entity("SimonFleet.Api.Data.Entities.PushToken", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Token")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("token");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_push_tokens");
-
-                    b.HasIndex("Token")
-                        .IsUnique()
-                        .HasDatabaseName("ix_push_tokens_token");
-
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_push_tokens_user_id");
-
-                    b.ToTable("push_tokens", (string)null);
-                });
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid").HasColumnName("id");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                b.Property<string>("Token").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)").HasColumnName("token");
+                b.Property<Guid>("UserId").HasColumnType("uuid").HasColumnName("user_id");
+                b.HasKey("Id").HasName("pk_push_tokens");
+                b.HasIndex("Token").IsUnique().HasDatabaseName("ix_push_tokens_token");
+                b.HasIndex("UserId").HasDatabaseName("ix_push_tokens_user_id");
+                b.ToTable("push_tokens", (string)null);
+            });
 
             modelBuilder.Entity("SimonFleet.Api.Data.Entities.TelemetryReading", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<double>("FuelLiters")
-                        .HasColumnType("double precision")
-                        .HasColumnName("fuel_liters");
-
-                    b.Property<double>("Latitude")
-                        .HasColumnType("double precision")
-                        .HasColumnName("latitude");
-
-                    b.Property<double>("Longitude")
-                        .HasColumnType("double precision")
-                        .HasColumnName("longitude");
-
-                    b.Property<DateTimeOffset>("ReceivedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("received_at");
-
-                    b.Property<DateTimeOffset>("RecordedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("recorded_at");
-
-                    b.Property<double>("SpeedKmh")
-                        .HasColumnType("double precision")
-                        .HasColumnName("speed_kmh");
-
-                    b.Property<double>("TemperatureC")
-                        .HasColumnType("double precision")
-                        .HasColumnName("temperature_c");
-
-                    b.Property<Guid>("VehicleId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("vehicle_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_telemetry_readings");
-
-                    b.HasIndex("VehicleId", "RecordedAt")
-                        .IsUnique()
-                        .IsDescending(false, true)
-                        .HasDatabaseName("ix_telemetry_readings_vehicle_id_recorded_at");
-
-                    b.ToTable("telemetry_readings", (string)null);
-                });
+            {
+                b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint").HasColumnName("id");
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+                b.Property<double>("FuelLiters").HasColumnType("double precision").HasColumnName("fuel_liters");
+                b.Property<double>("Latitude").HasColumnType("double precision").HasColumnName("latitude");
+                b.Property<double>("Longitude").HasColumnType("double precision").HasColumnName("longitude");
+                b.Property<DateTimeOffset>("ReceivedAt").HasColumnType("timestamp with time zone").HasColumnName("received_at");
+                b.Property<DateTimeOffset>("RecordedAt").HasColumnType("timestamp with time zone").HasColumnName("recorded_at");
+                b.Property<double>("SpeedKmh").HasColumnType("double precision").HasColumnName("speed_kmh");
+                b.Property<double>("TemperatureC").HasColumnType("double precision").HasColumnName("temperature_c");
+                b.Property<Guid>("VehicleId").HasColumnType("uuid").HasColumnName("vehicle_id");
+                b.HasKey("Id").HasName("pk_telemetry_readings");
+                b.HasIndex("VehicleId", "RecordedAt").IsUnique().IsDescending(false, true).HasDatabaseName("ix_telemetry_readings_vehicle_id_recorded_at");
+                b.ToTable("telemetry_readings", (string)null);
+            });
 
             modelBuilder.Entity("SimonFleet.Api.Data.Entities.User", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(254)
-                        .HasColumnType("character varying(254)")
-                        .HasColumnName("email");
-
-                    b.Property<string>("PasswordHash")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("password_hash");
-
-                    b.Property<string>("Role")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("role");
-
-                    b.HasKey("Id")
-                        .HasName("pk_users");
-
-                    b.HasIndex("Email")
-                        .IsUnique()
-                        .HasDatabaseName("ix_users_email");
-
-                    b.ToTable("users", (string)null);
-                });
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid").HasColumnName("id");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                b.Property<string>("Email").IsRequired().HasMaxLength(254).HasColumnType("character varying(254)").HasColumnName("email");
+                b.Property<string>("PasswordHash").IsRequired().HasColumnType("text").HasColumnName("password_hash");
+                b.Property<string>("Role").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("role");
+                b.HasKey("Id").HasName("pk_users");
+                b.HasIndex("Email").IsUnique().HasDatabaseName("ix_users_email");
+                b.ToTable("users", (string)null);
+            });
 
             modelBuilder.Entity("SimonFleet.Api.Data.Entities.Vehicle", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("DeviceId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("device_id");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("name");
-
-                    b.Property<string>("Plate")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("plate");
-
-                    b.Property<double>("TankCapacityLiters")
-                        .HasColumnType("double precision")
-                        .HasColumnName("tank_capacity_liters");
-
-                    b.HasKey("Id")
-                        .HasName("pk_vehicles");
-
-                    b.HasIndex("DeviceId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_vehicles_device_id");
-
-                    b.ToTable("vehicles", (string)null);
-                });
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid").HasColumnName("id");
+                b.Property<string>("DeviceId").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("device_id");
+                b.Property<string>("Name").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)").HasColumnName("name");
+                b.Property<string>("Plate").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("plate");
+                b.Property<double>("TankCapacityLiters").HasColumnType("double precision").HasColumnName("tank_capacity_liters");
+                b.HasKey("Id").HasName("pk_vehicles");
+                b.HasIndex("DeviceId").IsUnique().HasDatabaseName("ix_vehicles_device_id");
+                b.ToTable("vehicles", (string)null);
+            });
 
             modelBuilder.Entity("SimonFleet.Api.Data.Entities.VehicleState", b =>
-                {
-                    b.Property<Guid>("VehicleId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("vehicle_id");
-
-                    b.Property<double?>("AutonomyHours")
-                        .HasColumnType("double precision")
-                        .HasColumnName("autonomy_hours");
-
-                    b.Property<double?>("ConsumptionRateLph")
-                        .HasColumnType("double precision")
-                        .HasColumnName("consumption_rate_lph");
-
-                    b.Property<double>("FuelLiters")
-                        .HasColumnType("double precision")
-                        .HasColumnName("fuel_liters");
-
-                    b.Property<string>("FuelStatus")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("fuel_status");
-
-                    b.Property<double>("Latitude")
-                        .HasColumnType("double precision")
-                        .HasColumnName("latitude");
-
-                    b.Property<double>("Longitude")
-                        .HasColumnType("double precision")
-                        .HasColumnName("longitude");
-
-                    b.Property<DateTimeOffset>("RecordedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("recorded_at");
-
-                    b.Property<double>("SpeedKmh")
-                        .HasColumnType("double precision")
-                        .HasColumnName("speed_kmh");
-
-                    b.Property<double>("TemperatureC")
-                        .HasColumnType("double precision")
-                        .HasColumnName("temperature_c");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.HasKey("VehicleId")
-                        .HasName("pk_vehicle_states");
-
-                    b.ToTable("vehicle_states", (string)null);
-                });
+            {
+                b.Property<Guid>("VehicleId").HasColumnType("uuid").HasColumnName("vehicle_id");
+                b.Property<double?>("AutonomyHours").HasColumnType("double precision").HasColumnName("autonomy_hours");
+                b.Property<double?>("ConsumptionRateLph").HasColumnType("double precision").HasColumnName("consumption_rate_lph");
+                b.Property<double>("FuelLiters").HasColumnType("double precision").HasColumnName("fuel_liters");
+                b.Property<string>("FuelStatus").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("fuel_status");
+                b.Property<double>("Latitude").HasColumnType("double precision").HasColumnName("latitude");
+                b.Property<double>("Longitude").HasColumnType("double precision").HasColumnName("longitude");
+                b.Property<DateTimeOffset>("RecordedAt").HasColumnType("timestamp with time zone").HasColumnName("recorded_at");
+                b.Property<double>("SpeedKmh").HasColumnType("double precision").HasColumnName("speed_kmh");
+                b.Property<double>("TemperatureC").HasColumnType("double precision").HasColumnName("temperature_c");
+                b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+                b.HasKey("VehicleId").HasName("pk_vehicle_states");
+                b.ToTable("vehicle_states", (string)null);
+            });
 
             modelBuilder.Entity("SimonFleet.Api.Data.Entities.Alert", b =>
-                {
-                    b.HasOne("SimonFleet.Api.Data.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("AcknowledgedByUserId")
-                        .OnDelete(DeleteBehavior.SetNull)
-                        .HasConstraintName("fk_alerts_users_acknowledged_by_user_id");
-
-                    b.HasOne("SimonFleet.Api.Data.Entities.Vehicle", "Vehicle")
-                        .WithMany()
-                        .HasForeignKey("VehicleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_alerts_vehicles_vehicle_id");
-
-                    b.Navigation("Vehicle");
-                });
+            {
+                b.HasOne("SimonFleet.Api.Data.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("AcknowledgedByUserId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_alerts_users_acknowledged_by_user_id");
+                b.HasOne("SimonFleet.Api.Data.Entities.Vehicle", "Vehicle")
+                    .WithMany()
+                    .HasForeignKey("VehicleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_alerts_vehicles_vehicle_id");
+                b.Navigation("Vehicle");
+            });
 
             modelBuilder.Entity("SimonFleet.Api.Data.Entities.PushToken", b =>
-                {
-                    b.HasOne("SimonFleet.Api.Data.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_push_tokens_users_user_id");
-                });
+            {
+                b.HasOne("SimonFleet.Api.Data.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_push_tokens_users_user_id");
+            });
 
             modelBuilder.Entity("SimonFleet.Api.Data.Entities.TelemetryReading", b =>
-                {
-                    b.HasOne("SimonFleet.Api.Data.Entities.Vehicle", null)
-                        .WithMany()
-                        .HasForeignKey("VehicleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_telemetry_readings_vehicles_vehicle_id");
-                });
+            {
+                b.HasOne("SimonFleet.Api.Data.Entities.Vehicle", null)
+                    .WithMany()
+                    .HasForeignKey("VehicleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_telemetry_readings_vehicles_vehicle_id");
+            });
 
             modelBuilder.Entity("SimonFleet.Api.Data.Entities.VehicleState", b =>
-                {
-                    b.HasOne("SimonFleet.Api.Data.Entities.Vehicle", null)
-                        .WithOne("State")
-                        .HasForeignKey("SimonFleet.Api.Data.Entities.VehicleState", "VehicleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_vehicle_states_vehicles_vehicle_id");
-                });
+            {
+                b.HasOne("SimonFleet.Api.Data.Entities.Vehicle", null)
+                    .WithOne("State")
+                    .HasForeignKey("SimonFleet.Api.Data.Entities.VehicleState", "VehicleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_vehicle_states_vehicles_vehicle_id");
+            });
 
             modelBuilder.Entity("SimonFleet.Api.Data.Entities.Vehicle", b =>
-                {
-                    b.Navigation("State");
-                });
+            {
+                b.Navigation("State");
+            });
 #pragma warning restore 612, 618
         }
     }

@@ -6,7 +6,6 @@ import { RealtimeClient, reconnectDelay, type RealtimeHandlers } from './realtim
 /** Sustituto mínimo de WebSocket que el test controla a mano. */
 class FakeSocket {
   static readonly instances: FakeSocket[] = []
-
   sent: string[] = []
   readyState = 0
   onopen: (() => void) | null = null
@@ -45,7 +44,6 @@ function setup() {
     onMessage: vi.fn(),
     onUnauthorized: vi.fn(),
   } satisfies RealtimeHandlers
-
   const client = new RealtimeClient('wss://test/ws', handlers, () => new FakeSocket() as unknown as WebSocket)
   return { client, handlers, statuses, socket: () => FakeSocket.instances.at(-1)! }
 }
@@ -80,20 +78,16 @@ describe('cliente WebSocket', () => {
 
   it('se autentica con el primer mensaje, sin poner el token en la URL', () => {
     const { client, socket } = setup()
-
     client.start()
     socket().open()
-
     expect(JSON.parse(socket().sent[0])).toEqual({ type: 'auth', token: 'jwt-de-prueba' })
   })
 
   it('al recibir ready queda abierto y avisa para ponerse al día', () => {
     const { client, handlers, statuses, socket } = setup()
-
     client.start()
     socket().open()
     socket().receive({ type: 'ready', role: 'admin' })
-
     expect(statuses).toEqual(['connecting', 'open'])
     expect(handlers.onReady).toHaveBeenCalledOnce()
   })
@@ -103,11 +97,9 @@ describe('cliente WebSocket', () => {
     client.start()
     socket().open()
     socket().receive({ type: 'ready', role: 'admin' })
-
     socket().receive({ type: 'pong' })
     socket().receive({ type: 'alert', alert: makeAlert() })
     socket().onmessage?.({ data: 'esto no es json' })
-
     expect(handlers.onMessage).toHaveBeenCalledOnce()
     expect(handlers.onMessage).toHaveBeenCalledWith({ type: 'alert', alert: makeAlert() })
   })
@@ -117,11 +109,9 @@ describe('cliente WebSocket', () => {
     client.start()
     socket().open()
     socket().receive({ type: 'ready', role: 'user' })
-
     socket().close(1006)
     expect(statuses.at(-1)).toBe('closed')
     expect(FakeSocket.instances).toHaveLength(1)
-
     vi.advanceTimersByTime(1000)
     expect(FakeSocket.instances).toHaveLength(2)
     expect(statuses.at(-1)).toBe('connecting')
@@ -131,10 +121,8 @@ describe('cliente WebSocket', () => {
     const { client, handlers, socket } = setup()
     client.start()
     socket().open()
-
     socket().close(1008)
     vi.advanceTimersByTime(60_000)
-
     expect(handlers.onUnauthorized).toHaveBeenCalledOnce()
     expect(FakeSocket.instances).toHaveLength(1)
   })
@@ -144,10 +132,8 @@ describe('cliente WebSocket', () => {
     client.start()
     socket().open()
     socket().receive({ type: 'ready', role: 'user' })
-
     client.suspend()
     client.reconnectNow()
-
     expect(FakeSocket.instances).toHaveLength(2)
   })
 
@@ -156,11 +142,9 @@ describe('cliente WebSocket', () => {
     client.start()
     socket().open()
     socket().receive({ type: 'ready', role: 'user' })
-
     // Durante el primer minuto envía latidos; como nadie responde, termina cerrándola.
     vi.advanceTimersByTime(20_000)
     expect(JSON.parse(socket().sent.at(-1)!)).toEqual({ type: 'ping' })
-
     vi.advanceTimersByTime(40_000)
     expect(statuses).toContain('closed')
   })
@@ -169,10 +153,8 @@ describe('cliente WebSocket', () => {
     const { client, statuses, socket } = setup()
     client.start()
     socket().open()
-
     client.stop()
     vi.advanceTimersByTime(60_000)
-
     expect(statuses.at(-1)).toBe('idle')
     expect(FakeSocket.instances).toHaveLength(1)
   })

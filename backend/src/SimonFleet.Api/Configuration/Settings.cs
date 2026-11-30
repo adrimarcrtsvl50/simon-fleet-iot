@@ -60,45 +60,35 @@ public sealed class DatabaseSettings
 public sealed class SeedSettings
 {
     public const string Section = "Seed";
-
     public bool Enabled { get; set; }
-
     public List<SeedUser> Users { get; set; } = [];
-
     public List<SeedVehicle> Vehicles { get; set; } = [];
 }
 
 public sealed class SeedUser
 {
     public string Email { get; set; } = string.Empty;
-
     public string Password { get; set; } = string.Empty;
-
     public string Role { get; set; } = Roles.User;
 }
 
 public sealed class SeedVehicle
 {
     public string DeviceId { get; set; } = string.Empty;
-
     public string Plate { get; set; } = string.Empty;
-
     public string Name { get; set; } = string.Empty;
-
     public double TankCapacityLiters { get; set; }
 }
 
 public sealed class CorsSettings
 {
     public const string Section = "Cors";
-
     public string[] AllowedOrigins { get; set; } = [];
 }
 
 public sealed class PushSettings
 {
     public const string Section = "Push";
-
     public bool Enabled { get; set; } = true;
 
     [Required, Url]

@@ -14,7 +14,6 @@ public class AuthenticationTests(FleetApiFactory factory)
     public async Task Login_correcto_devuelve_un_token_utilizable()
     {
         using var client = factory.CreateClient();
-
         using var login = await client.PostAsJsonAsync("/api/auth/login",
             new { email = "  ADMIN@integration.test ", password = FleetApiFactory.Password });
         var body = await login.Content.ReadFromJsonAsync<JsonElement>();
@@ -26,7 +25,6 @@ public class AuthenticationTests(FleetApiFactory factory)
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", body.GetProperty("accessToken").GetString());
         var me = await client.GetFromJsonAsync<JsonElement>("/api/auth/me");
-
         Assert.Equal(FleetApiFactory.AdminEmail, me.GetProperty("email").GetString());
     }
 
@@ -36,7 +34,6 @@ public class AuthenticationTests(FleetApiFactory factory)
     public async Task Credenciales_invalidas_devuelven_401_con_el_mismo_mensaje(string email, string password)
     {
         using var client = factory.CreateClient();
-
         using var response = await client.PostAsJsonAsync("/api/auth/login", new { email, password });
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
 
@@ -48,9 +45,7 @@ public class AuthenticationTests(FleetApiFactory factory)
     public async Task Un_login_sin_campos_obligatorios_devuelve_400()
     {
         using var client = factory.CreateClient();
-
         using var response = await client.PostAsJsonAsync("/api/auth/login", new { email = FleetApiFactory.AdminEmail });
-
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
@@ -58,7 +53,6 @@ public class AuthenticationTests(FleetApiFactory factory)
     public async Task Sin_token_los_endpoints_protegidos_devuelven_401()
     {
         using var client = factory.CreateClient();
-
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/vehicles")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/alerts")).StatusCode);
@@ -104,7 +98,6 @@ public class PrivacyAndRolesTests(FleetApiFactory factory)
     public async Task Un_administrador_ve_los_IDs_de_dispositivo_completos()
     {
         using var admin = await factory.CreateClientForAsync(FleetApiFactory.AdminEmail);
-
         var vehicles = await admin.GetFromJsonAsync<JsonElement>("/api/vehicles");
         var deviceIds = vehicles.EnumerateArray().Select(v => v.GetProperty("deviceId").GetString()).ToList();
 
@@ -117,10 +110,9 @@ public class PrivacyAndRolesTests(FleetApiFactory factory)
     {
         await factory.ResetTelemetryAsync();
         using var device = factory.CreateDeviceClient();
-        var now = Readings.Now();
         await device.PostAsJsonAsync("/api/telemetry/batch", new
         {
-            readings = Readings.Series(FleetApiFactory.TruckDeviceId, now, TimeSpan.FromMinutes(10), endFuel: 100, rateLph: 20),
+            readings = Readings.Series(FleetApiFactory.TruckDeviceId, Readings.Now(), TimeSpan.FromMinutes(10), endFuel: 100, rateLph: 20),
         });
         using var user = await factory.CreateClientForAsync(FleetApiFactory.UserEmail);
 
@@ -134,7 +126,6 @@ public class PrivacyAndRolesTests(FleetApiFactory factory)
         Assert.Contains(vehicles.EnumerateArray(), v => v.GetProperty("deviceId").GetString() == "DEV-****-TK01");
         Assert.All(vehicles.EnumerateArray(), v => Assert.Equal(JsonValueKind.Null, v.GetProperty("prediction").ValueKind));
 
-        // La telemetría en sí (posición, combustible) sí es visible para el operador.
         var truck = vehicles.EnumerateArray().Single(v => v.GetProperty("deviceId").GetString() == "DEV-****-TK01");
         Assert.Equal(100, truck.GetProperty("lastReading").GetProperty("fuelLiters").GetDouble(), precision: 6);
     }
@@ -146,8 +137,7 @@ public class PrivacyAndRolesTests(FleetApiFactory factory)
         using var admin = await factory.CreateClientForAsync(FleetApiFactory.AdminEmail);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/alerts")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await user.PostAsync($"/api/alerts/{Guid.NewGuid()}/ack", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.PostAsync($"/api/alerts/{Guid.NewGuid()}/ack", null)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/alerts")).StatusCode);
     }
 }

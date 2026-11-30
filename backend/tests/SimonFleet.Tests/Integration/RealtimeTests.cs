@@ -16,18 +16,14 @@ public class RealtimeTests(FleetApiFactory factory)
     public async Task Tras_autenticarse_el_cliente_recibe_ready_y_responde_a_ping()
     {
         using var socket = await ConnectAsync(FleetApiFactory.UserEmail);
-
         await SendAsync(socket, new { type = "ping" });
-        var pong = await ReceiveAsync(socket);
-
-        Assert.Equal("pong", pong.GetProperty("type").GetString());
+        Assert.Equal("pong", (await ReceiveAsync(socket)).GetProperty("type").GetString());
     }
 
     [Fact]
     public async Task Sin_un_token_valido_el_servidor_cierra_la_conexion()
     {
         var result = await AuthenticateWithAsync("esto.no.vale");
-
         Assert.Equal(WebSocketMessageType.Close, result.MessageType);
         Assert.Equal(WebSocketCloseStatus.PolicyViolation, result.CloseStatus);
     }
@@ -35,13 +31,11 @@ public class RealtimeTests(FleetApiFactory factory)
     [Fact]
     public async Task Un_token_valido_de_un_usuario_que_ya_no_existe_no_abre_la_conexion()
     {
-        // Sesión huérfana: firma y fechas correctas, pero el usuario ya no está en la base de datos.
-        // Se rechaza al conectar para que el cliente pida iniciar sesión cuanto antes.
+        // Firma y fechas correctas, pero el usuario ya no está en la base de datos.
         var orphanToken = new JwtService(new JwtOptions { Secret = FleetApiFactory.JwtSecret }, TimeProvider.System)
             .CreateToken(Guid.NewGuid().ToString(), FleetApiFactory.AdminEmail, Roles.Admin).Token;
 
         var result = await AuthenticateWithAsync(orphanToken);
-
         Assert.Equal(WebSocketMessageType.Close, result.MessageType);
         Assert.Equal(WebSocketCloseStatus.PolicyViolation, result.CloseStatus);
     }
@@ -62,7 +56,6 @@ public class RealtimeTests(FleetApiFactory factory)
         Assert.Equal(Truck, forAdmin.GetProperty("vehicle").GetProperty("deviceId").GetString());
         Assert.Equal(61, forAdmin.GetProperty("vehicle").GetProperty("lastReading").GetProperty("speedKmh").GetDouble());
         Assert.NotEqual(JsonValueKind.Null, forAdmin.GetProperty("vehicle").GetProperty("prediction").ValueKind);
-
         Assert.Equal("DEV-****-TK01", forUser.GetProperty("vehicle").GetProperty("deviceId").GetString());
         Assert.Equal(JsonValueKind.Null, forUser.GetProperty("vehicle").GetProperty("prediction").ValueKind);
     }
@@ -75,7 +68,7 @@ public class RealtimeTests(FleetApiFactory factory)
         using var userSocket = await ConnectAsync(FleetApiFactory.UserEmail);
         using var device = factory.CreateDeviceClient();
 
-        // 30 L a 40 L/h → 45 min de autonomía: se crea la alerta.
+        // 30 L a 40 L/h: unos 45 min de autonomía, así que se crea la alerta.
         await device.PostAsJsonAsync("/api/telemetry/batch", new
         {
             readings = Readings.Series(Truck, Readings.Now(), TimeSpan.FromMinutes(20), endFuel: 30, rateLph: 40),
@@ -86,18 +79,17 @@ public class RealtimeTests(FleetApiFactory factory)
         Assert.Equal("warning", alert.GetProperty("alert").GetProperty("severity").GetString());
         Assert.Contains(adminMessages, message => message.GetProperty("type").GetString() == "vehicle");
 
-        // El operador recibe el vehículo y nada más: tras el ping lo siguiente que llega es el pong.
+        // El operador recibe el vehículo y nada más: tras el ping lo siguiente es el pong.
         Assert.Equal("vehicle", (await ReceiveAsync(userSocket)).GetProperty("type").GetString());
         await SendAsync(userSocket, new { type = "ping" });
         Assert.Equal("pong", (await ReceiveAsync(userSocket)).GetProperty("type").GetString());
     }
 
-    /// <summary>Abre una conexión, envía el token indicado y devuelve lo primero que responde el servidor.</summary>
+    /// <summary>Abre una conexión, envía el token y devuelve lo primero que responde el servidor.</summary>
     private async Task<WebSocketReceiveResult> AuthenticateWithAsync(string token)
     {
         using var socket = await factory.Server.CreateWebSocketClient()
             .ConnectAsync(new Uri("ws://localhost/ws"), CancellationToken.None);
-
         await SendAsync(socket, new { type = "auth", token });
         using var timeout = new CancellationTokenSource(Timeout);
         return await socket.ReceiveAsync(new byte[256], timeout.Token);
@@ -105,21 +97,18 @@ public class RealtimeTests(FleetApiFactory factory)
 
     private async Task<WebSocket> ConnectAsync(string email)
     {
-        var token = await factory.LoginAsync(email);
         var socket = await factory.Server.CreateWebSocketClient()
             .ConnectAsync(new Uri("ws://localhost/ws"), CancellationToken.None);
-
-        await SendAsync(socket, new { type = "auth", token });
-        var ready = await ReceiveAsync(socket);
-        Assert.Equal("ready", ready.GetProperty("type").GetString());
+        await SendAsync(socket, new { type = "auth", token = await factory.LoginAsync(email) });
+        Assert.Equal("ready", (await ReceiveAsync(socket)).GetProperty("type").GetString());
         return socket;
     }
 
     private static async Task SendAsync(WebSocket socket, object message)
     {
         using var timeout = new CancellationTokenSource(Timeout);
-        var payload = JsonSerializer.SerializeToUtf8Bytes(message);
-        await socket.SendAsync(payload, WebSocketMessageType.Text, endOfMessage: true, timeout.Token);
+        await socket.SendAsync(
+            JsonSerializer.SerializeToUtf8Bytes(message), WebSocketMessageType.Text, endOfMessage: true, timeout.Token);
     }
 
     private static async Task<JsonElement> ReceiveAsync(WebSocket socket)

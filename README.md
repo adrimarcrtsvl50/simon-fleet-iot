@@ -27,17 +27,12 @@ Abre http://localhost:8080. Usuarios de demostración y demás detalles en **[SE
 
 ## Qué hace
 
-- **Autenticación JWT manual.** Firma y validación HS256 con primitivas de la plataforma, sin
-  librerías de JWT. Rechaza `alg: none`, firmas alteradas y tokens expirados.
-- **Alertas predictivas.** Estima la autonomía por regresión lineal sobre los últimos 30 minutos y
-  avisa cuando queda menos de una hora. Con histéresis para no generar alertas repetidas.
-- **Tiempo real.** Posiciones y alertas por WebSocket, con reconexión automática.
-- **Privacidad.** Los IDs de dispositivo se enmascaran (`DEV-****-XC54`) y las alertas se ocultan
-  para quien no es administrador, **en el servidor**.
-- **Offline.** La interfaz lee de una base local; las acciones hechas sin red se guardan en una
-  cola y se envían al reconectar.
-- **Ingesta resistente.** Idempotente y por lotes: un dispositivo que estuvo sin conexión reenvía
-  su búfer sin crear duplicados.
+- **JWT manual.** Firma HS256 con la plataforma, sin librerías de JWT. Rechaza `alg: none`, firmas alteradas y tokens vencidos.
+- **Alertas predictivas.** Calcula la autonomía con los últimos 30 minutos y avisa por debajo de una hora, sin repetir la alerta.
+- **Tiempo real.** Posiciones y alertas por WebSocket, con reconexión.
+- **Privacidad.** El servidor enmascara el ID (`DEV-****-XC54`) y oculta las alertas a quien no es administrador.
+- **Sin conexión.** La pantalla lee una base local. Lo hecho sin red se envía al reconectar.
+- **Ingesta.** Un dispositivo puede reenviar su lote: la misma lectura no se guarda dos veces.
 
 ## Estructura
 

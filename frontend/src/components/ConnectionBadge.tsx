@@ -14,18 +14,17 @@ export function ConnectionBadge() {
   const pending = usePendingCount()
   const now = useNow(5000)
   const level = connectionLevel(connection)
-
   const pendingLabel = pending === 1 ? 'cambio pendiente' : 'cambios pendientes'
   const details = [
     connection.lastSyncAt ? `Datos de ${formatAgo(connection.lastSyncAt, now)}` : 'Sin datos todavía',
     pending > 0 ? `${pending} ${pendingLabel}` : null,
-  ].filter(Boolean)
+  ].filter(Boolean).join(' · ')
 
   return (
-    <div className="connection" data-level={level} role="status">
+    <output className="connection" data-level={level}>
       <span className="connection__dot" aria-hidden="true" />
       <span className="connection__label">{LABEL[level]}</span>
-      <span className="muted">{details.join(' · ')}</span>
-    </div>
+      <span className="muted">{details}</span>
+    </output>
   )
 }

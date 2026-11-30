@@ -1,21 +1,9 @@
 namespace SimonFleet.Core.Telemetry;
 
-/// <summary>Lectura enviada por un dispositivo IoT a bordo de un vehículo.</summary>
-/// <param name="DeviceId">Identificador del dispositivo, tal como lo envía el equipo. Máximo 64 caracteres.</param>
-/// <param name="RecordedAt">Momento de la medición en el dispositivo, en UTC. No puede ir más de 5 minutos al futuro ni tener más de 30 días.</param>
-/// <param name="Latitude">Latitud en grados, entre -90 y 90.</param>
-/// <param name="Longitude">Longitud en grados, entre -180 y 180.</param>
-/// <param name="SpeedKmh">Velocidad en kilómetros por hora, entre 0 y 300.</param>
-/// <param name="FuelLiters">Combustible restante, en litros, entre 0 y 2000.</param>
-/// <param name="TemperatureC">Temperatura del sensor, en grados Celsius, entre -60 y 200.</param>
+/// <summary>Lectura de un dispositivo. Los rangos se describen en la documentación de la API.</summary>
 public sealed record TelemetryInput(
-    string DeviceId,
-    DateTimeOffset RecordedAt,
-    double Latitude,
-    double Longitude,
-    double SpeedKmh,
-    double FuelLiters,
-    double TemperatureC);
+    string DeviceId, DateTimeOffset RecordedAt, double Latitude, double Longitude,
+    double SpeedKmh, double FuelLiters, double TemperatureC);
 
 public readonly record struct ValidationError(string Field, string Message);
 
@@ -25,7 +13,7 @@ public static class TelemetryValidator
     /// <summary>Margen para relojes de dispositivo adelantados.</summary>
     public static readonly TimeSpan MaxFutureSkew = TimeSpan.FromMinutes(5);
 
-    /// <summary>Antigüedad máxima aceptada para lecturas reenviadas tras un periodo sin conexión.</summary>
+    /// <summary>Antigüedad máxima de una lectura reenviada tras un periodo sin conexión.</summary>
     public static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
 
     public const int MaxDeviceIdLength = 64;
@@ -40,25 +28,18 @@ public static class TelemetryValidator
         var errors = new List<ValidationError>();
 
         if (string.IsNullOrWhiteSpace(reading.DeviceId) || reading.DeviceId.Length > MaxDeviceIdLength)
-        {
             errors.Add(new("deviceId", $"El ID de dispositivo es obligatorio (máx. {MaxDeviceIdLength} caracteres)."));
-        }
 
         if (reading.RecordedAt > now + MaxFutureSkew)
-        {
             errors.Add(new("recordedAt", "La fecha de la lectura está en el futuro."));
-        }
         else if (reading.RecordedAt < now - MaxAge)
-        {
             errors.Add(new("recordedAt", "La lectura es demasiado antigua."));
-        }
 
         CheckRange(errors, "latitude", reading.Latitude, -90, 90);
         CheckRange(errors, "longitude", reading.Longitude, -180, 180);
         CheckRange(errors, "speedKmh", reading.SpeedKmh, 0, MaxSpeedKmh);
         CheckRange(errors, "fuelLiters", reading.FuelLiters, 0, MaxFuelLiters);
         CheckRange(errors, "temperatureC", reading.TemperatureC, MinTemperatureC, MaxTemperatureC);
-
         return errors;
     }
 
@@ -66,8 +47,6 @@ public static class TelemetryValidator
     {
         // La comparación negada también rechaza NaN.
         if (!(value >= min && value <= max))
-        {
             errors.Add(new(field, $"Debe estar entre {min} y {max}."));
-        }
     }
 }

@@ -5,10 +5,7 @@ import type { Session } from '../types'
 import { clearSession, isExpired, loadSession, saveSession } from './session'
 import { AuthContext, type AuthContextValue } from './useAuth'
 
-/**
- * Con conexión, una sesión caducada se descarta al arrancar. Sin conexión se conserva: el usuario
- * puede seguir consultando lo guardado y el servidor decidirá cuando vuelva la red.
- */
+/** Con conexión, una sesión caducada se descarta al arrancar. Sin conexión se conserva. */
 function initialSession(): Session | null {
   const stored = loadSession()
   if (stored && isExpired(stored) && navigator.onLine) {
@@ -29,7 +26,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     setSessionExpired(true)
   }, [])
 
-  // Efecto de layout: queda registrado antes de que cualquier componente hijo lance peticiones.
+  // Queda registrado antes de que cualquier hijo lance peticiones.
   useLayoutEffect(() => {
     setUnauthorizedHandler(expireSession)
     return () => setUnauthorizedHandler(() => {})
@@ -37,9 +34,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
 
   const login = useCallback(async (email: string, password: string) => {
     const next = await api.login(email, password)
-
-    // Los datos guardados pertenecen a un usuario concreto: si entra otro distinto se borran, para que
-    // un operador nunca herede lo que dejó en caché un administrador (IDs completos, alertas).
+    // La caché es de un usuario. Si entra otro, se borra para no heredar IDs completos ni alertas.
     const owner = await getMeta<string>(META.ownerUserId)
     if (owner !== next.user.id) await clearLocalData()
     await setMeta(META.ownerUserId, next.user.id)

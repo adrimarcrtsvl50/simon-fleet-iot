@@ -16,16 +16,12 @@ public class DeviceIdMaskerTests
     [InlineData("AB12", "****")]
     [InlineData("", "****")]
     [InlineData(null, "****")]
-    public void Enmascara_segun_el_formato(string? deviceId, string expected)
-    {
+    public void Enmascara_segun_el_formato(string? deviceId, string expected) =>
         Assert.Equal(expected, DeviceIdMasker.MaskId(deviceId));
-    }
 
     [Fact]
-    public void El_segmento_intermedio_nunca_aparece_en_el_resultado()
-    {
+    public void El_segmento_intermedio_nunca_aparece_en_el_resultado() =>
         Assert.DoesNotContain("8F3A", DeviceIdMasker.MaskId("DEV-8F3A-XC54"));
-    }
 }
 
 public class PasswordHasherTests
@@ -37,7 +33,6 @@ public class PasswordHasherTests
     public void Verifica_la_contrasena_correcta_y_rechaza_la_incorrecta()
     {
         var hash = PasswordHasher.Hash("S3gura!", FastIterations);
-
         Assert.True(PasswordHasher.Verify("S3gura!", hash));
         Assert.False(PasswordHasher.Verify("s3gura!", hash));
     }
@@ -47,17 +42,14 @@ public class PasswordHasherTests
     {
         var first = PasswordHasher.Hash("S3gura!", FastIterations);
         var second = PasswordHasher.Hash("S3gura!", FastIterations);
-
         Assert.NotEqual(first, second);
         Assert.DoesNotContain("S3gura!", first);
         Assert.StartsWith("pbkdf2-sha256$1000$", first);
     }
 
     [Fact]
-    public void Por_defecto_usa_las_iteraciones_recomendadas()
-    {
+    public void Por_defecto_usa_las_iteraciones_recomendadas() =>
         Assert.StartsWith($"pbkdf2-sha256${PasswordHasher.DefaultIterations}$", PasswordHasher.Hash("S3gura!"));
-    }
 
     [Theory]
     [InlineData(null)]
@@ -66,30 +58,22 @@ public class PasswordHasherTests
     [InlineData("pbkdf2-sha256$abc$c2FsdA==$aGFzaA==")]
     [InlineData("pbkdf2-sha256$1000$no-base64$aGFzaA==")]
     [InlineData("otro-algoritmo$1000$c2FsdA==$aGFzaA==")]
-    public void Un_hash_corrupto_se_rechaza_sin_lanzar_excepciones(string? storedHash)
-    {
+    public void Un_hash_corrupto_se_rechaza_sin_lanzar_excepciones(string? storedHash) =>
         Assert.False(PasswordHasher.Verify("S3gura!", storedHash));
-    }
 }
 
 public class TelemetryValidatorTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
 
-    private static TelemetryInput Valid() =>
-        new("DEV-8F3A-XC54", Now.AddSeconds(-5), 4.711, -74.0721, 42.5, 31.2, 88);
+    private static TelemetryInput Valid() => new("DEV-8F3A-XC54", Now.AddSeconds(-5), 4.711, -74.0721, 42.5, 31.2, 88);
 
     [Fact]
-    public void Una_lectura_correcta_no_tiene_errores()
-    {
-        Assert.Empty(TelemetryValidator.Validate(Valid(), Now));
-    }
+    public void Una_lectura_correcta_no_tiene_errores() => Assert.Empty(TelemetryValidator.Validate(Valid(), Now));
 
     [Fact]
-    public void Acepta_un_pequeno_adelanto_del_reloj_del_dispositivo()
-    {
+    public void Acepta_un_pequeno_adelanto_del_reloj_del_dispositivo() =>
         Assert.Empty(TelemetryValidator.Validate(Valid() with { RecordedAt = Now.AddMinutes(4) }, Now));
-    }
 
     [Fact]
     public void Rechaza_lecturas_del_futuro_o_demasiado_antiguas()
@@ -108,7 +92,6 @@ public class TelemetryValidatorTests
     public void Rechaza_coordenadas_fuera_de_rango(double latitude, double longitude, string field)
     {
         var errors = TelemetryValidator.Validate(Valid() with { Latitude = latitude, Longitude = longitude }, Now);
-
         Assert.Contains(errors, error => error.Field == field);
     }
 
@@ -117,7 +100,6 @@ public class TelemetryValidatorTests
     {
         var errors = TelemetryValidator.Validate(
             Valid() with { DeviceId = " ", SpeedKmh = -1, FuelLiters = -0.5, TemperatureC = 500 }, Now);
-
         Assert.Equal(["deviceId", "speedKmh", "fuelLiters", "temperatureC"], errors.Select(error => error.Field));
     }
 }
