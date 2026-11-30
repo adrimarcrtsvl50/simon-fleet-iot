@@ -3,8 +3,10 @@ using System.Net.WebSockets;
 using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SimonFleet.Api.Alerts;
+using SimonFleet.Api.Data;
 using SimonFleet.Api.Data.Entities;
 using SimonFleet.Api.Vehicles;
 using SimonFleet.Core.Auth;
@@ -45,14 +47,21 @@ public sealed class RealtimeHub : IRealtimePublisher
     private readonly ConcurrentDictionary<Guid, Client> _clients = new();
     private readonly JwtService _jwt;
     private readonly TimeProvider _time;
+    private readonly IServiceScopeFactory _scopes;
     private readonly JsonSerializerOptions _json;
     private readonly ILogger<RealtimeHub> _logger;
     private readonly byte[] _pong;
 
-    public RealtimeHub(JwtService jwt, TimeProvider time, IOptions<JsonOptions> json, ILogger<RealtimeHub> logger)
+    public RealtimeHub(
+        JwtService jwt,
+        TimeProvider time,
+        IServiceScopeFactory scopes,
+        IOptions<JsonOptions> json,
+        ILogger<RealtimeHub> logger)
     {
         _jwt = jwt;
         _time = time;
+        _scopes = scopes;
         _json = json.Value.SerializerOptions;
         _logger = logger;
         _pong = Serialize(new { type = "pong" });
@@ -92,7 +101,7 @@ public sealed class RealtimeHub : IRealtimePublisher
     {
         var claims = await AuthenticateAsync(socket, requestAborted);
         var remaining = claims is null ? TimeSpan.Zero : claims.ExpiresAt - _time.GetUtcNow();
-        if (claims is null || remaining <= TimeSpan.Zero)
+        if (claims is null || remaining <= TimeSpan.Zero || !await UserExistsAsync(claims, requestAborted))
         {
             await TryCloseAsync(socket, WebSocketCloseStatus.PolicyViolation, "No autorizado");
             return;
@@ -161,6 +170,34 @@ public sealed class RealtimeHub : IRealtimePublisher
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Comprueba que el usuario del token siga existiendo. Se hace una sola vez por conexión, no en
+    /// cada mensaje, así que cuesta una consulta por clave primaria.
+    /// </summary>
+    /// <remarks>
+    /// Un JWT es válido hasta que expira aunque su usuario se haya eliminado. Sin esta comprobación,
+    /// una sesión así seguía recibiendo datos en vivo y solo se descubría al intentar escribir
+    /// (reconocer una alerta devolvía 401). Rechazarla al conectar hace que el cliente pida iniciar
+    /// sesión de inmediato, y no en mitad de una acción.
+    /// </remarks>
+    private async Task<bool> UserExistsAsync(JwtClaims claims, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(claims.Subject, out var userId))
+        {
+            return false;
+        }
+
+        await using var scope = _scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FleetDbContext>();
+        var exists = await db.Users.AnyAsync(user => user.Id == userId, cancellationToken);
+        if (!exists)
+        {
+            _logger.LogInformation("WebSocket rechazado: el usuario del token ya no existe.");
+        }
+
+        return exists;
     }
 
     private static async Task SendLoopAsync(Client client, CancellationToken cancellationToken)

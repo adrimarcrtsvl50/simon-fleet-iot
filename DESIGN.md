@@ -112,7 +112,9 @@ autorización estándar (`RequireAuthorization("AdminOnly")`) sin reimplementarl
 - **Usuarios que dejan de existir**: un JWT es válido hasta que expira aunque su usuario se haya
   eliminado. Para las lecturas se acepta ese margen (es el precio de no consultar la base de datos
   en cada petición). Las operaciones que quedan ligadas al usuario, como reconocer una alerta,
-  comprueban que siga existiendo y responden 401 para forzar un nuevo inicio de sesión.
+  comprueban que siga existiendo y responden 401 para forzar un nuevo inicio de sesión. El
+  WebSocket lo comprueba además una vez al conectar (una consulta por conexión, no por mensaje):
+  así una sesión huérfana se descubre en cuanto el cliente se reconecta y no en mitad de una acción.
 - **Usuarios de demostración con identificador estable**: su `id` no es aleatorio, se deriva del
   correo (SHA-256 con formato de UUID versión 8). Así, al recrear la base de datos
   (`docker compose down -v`) renacen con el mismo identificador y las sesiones abiertas siguen
@@ -224,7 +226,7 @@ simplemente deja de actualizarse.
 | Ver datos sin red | Flota, alertas e histórico en IndexedDB; la última hora de cada vehículo se precarga |
 | Mapa sin red | Las teselas ya vistas quedan en caché (*CacheFirst*, 7 días) |
 | Actuar sin red | **Outbox**: reconocer una alerta se guarda en una cola y se muestra como «pendiente de sincronizar» |
-| Recuperar la conexión | Reconexión con espera exponencial y aleatoriedad (1 s → 30 s); al reconectar: primero se sube lo pendiente, luego se baja el estado |
+| Recuperar la conexión | Reconexión con espera exponencial y aleatoriedad (1 s → 10 s); al reconectar: primero se sube lo pendiente, luego se baja el estado |
 | No perderse nada ni conservar lo que ya no existe | En cada (re)conexión se descarga una **instantánea** de flota y alertas y la caché se **reconcilia** con ella: lo que el servidor ya no tiene se borra. Después, los cambios llegan por WebSocket |
 | Conexiones «zombis» | Latido de aplicación: si el servidor calla 50 s, se cierra y se reconecta |
 | Datos viejos sin avisar | Indicador permanente: estado, antigüedad de los datos y cambios pendientes |
@@ -313,7 +315,7 @@ y en `mobile/`. Un paquete compartido evitaría la duplicación a cambio de conf
 | Capa | Qué se prueba | Cómo |
 |---|---|---|
 | Dominio (94 tests) | JWT (firma alterada, `alg: none`, expiración…), hash, predicción, histéresis, máscara, validación, simulador, identificador estable de los usuarios de demostración | xUnit sin dependencias, reloj falso |
-| API (24 tests) | Login, roles, ingesta idempotente, ciclo completo de una alerta, sesiones huérfanas y sesiones que sobreviven a recrear la base de datos, WebSocket por rol | API real en memoria + **PostgreSQL real** (Testcontainers) |
+| API (25 tests) | Login, roles, ingesta idempotente, ciclo completo de una alerta, sesiones huérfanas (REST y WebSocket) y sesiones que sobreviven a recrear la base de datos, WebSocket por rol | API real en memoria + **PostgreSQL real** (Testcontainers) |
 | Web (51 tests) | Outbox, reconciliación de la caché, cliente WebSocket, rutas protegidas, sesión | Vitest, `fake-indexeddb`, WebSocket simulado |
 | Móvil (28 tests) | Outbox, persistencia tras reinicio, reconciliación de la caché, telemetría, permiso de red local | Jest (`jest-expo`) con AsyncStorage simulado |
 

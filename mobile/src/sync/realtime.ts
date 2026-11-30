@@ -1,14 +1,21 @@
 import type { ServerMessage } from '../types'
 import type { RealtimeStatus } from '../store/fleetStore'
 
-const MAX_BACKOFF_MS = 30_000
+/**
+ * Tope de la espera entre reintentos. Es también lo máximo que tarda la app en enterarse de que el
+ * servidor ha vuelto: con 30 s la cola de pendientes podía quedarse medio minuto sin enviarse.
+ */
+const MAX_BACKOFF_MS = 10_000
 const HEARTBEAT_INTERVAL_MS = 20_000
 const SILENCE_LIMIT_MS = 50_000
-/** Código de cierre con el que el servidor rechaza un token inválido o expirado. */
+/**
+ * Código de cierre con el que el servidor rechaza un token inválido, expirado o de un usuario que
+ * ya no existe.
+ */
 const POLICY_VIOLATION = 1008
 
 /**
- * Espera antes del intento número `attempt` (0, 1, 2…): crece de forma exponencial hasta 30 s y
+ * Espera antes del intento número `attempt` (0, 1, 2…): crece de forma exponencial hasta 10 s y
  * lleva un componente aleatorio para que, si el servidor se cae, todos los clientes no vuelvan a la vez.
  */
 export function reconnectDelay(attempt: number, random: () => number = Math.random): number {

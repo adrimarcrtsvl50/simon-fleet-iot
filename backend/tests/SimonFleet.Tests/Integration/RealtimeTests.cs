@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using SimonFleet.Core.Auth;
 
 namespace SimonFleet.Tests.Integration;
 
@@ -25,12 +26,21 @@ public class RealtimeTests(FleetApiFactory factory)
     [Fact]
     public async Task Sin_un_token_valido_el_servidor_cierra_la_conexion()
     {
-        using var socket = await factory.Server.CreateWebSocketClient()
-            .ConnectAsync(new Uri("ws://localhost/ws"), CancellationToken.None);
+        var result = await AuthenticateWithAsync("esto.no.vale");
 
-        await SendAsync(socket, new { type = "auth", token = "esto.no.vale" });
-        using var timeout = new CancellationTokenSource(Timeout);
-        var result = await socket.ReceiveAsync(new byte[256], timeout.Token);
+        Assert.Equal(WebSocketMessageType.Close, result.MessageType);
+        Assert.Equal(WebSocketCloseStatus.PolicyViolation, result.CloseStatus);
+    }
+
+    [Fact]
+    public async Task Un_token_valido_de_un_usuario_que_ya_no_existe_no_abre_la_conexion()
+    {
+        // Sesión huérfana: firma y fechas correctas, pero el usuario ya no está en la base de datos.
+        // Se rechaza al conectar para que el cliente pida iniciar sesión cuanto antes.
+        var orphanToken = new JwtService(new JwtOptions { Secret = FleetApiFactory.JwtSecret }, TimeProvider.System)
+            .CreateToken(Guid.NewGuid().ToString(), FleetApiFactory.AdminEmail, Roles.Admin).Token;
+
+        var result = await AuthenticateWithAsync(orphanToken);
 
         Assert.Equal(WebSocketMessageType.Close, result.MessageType);
         Assert.Equal(WebSocketCloseStatus.PolicyViolation, result.CloseStatus);
@@ -80,6 +90,17 @@ public class RealtimeTests(FleetApiFactory factory)
         Assert.Equal("vehicle", (await ReceiveAsync(userSocket)).GetProperty("type").GetString());
         await SendAsync(userSocket, new { type = "ping" });
         Assert.Equal("pong", (await ReceiveAsync(userSocket)).GetProperty("type").GetString());
+    }
+
+    /// <summary>Abre una conexión, envía el token indicado y devuelve lo primero que responde el servidor.</summary>
+    private async Task<WebSocketReceiveResult> AuthenticateWithAsync(string token)
+    {
+        using var socket = await factory.Server.CreateWebSocketClient()
+            .ConnectAsync(new Uri("ws://localhost/ws"), CancellationToken.None);
+
+        await SendAsync(socket, new { type = "auth", token });
+        using var timeout = new CancellationTokenSource(Timeout);
+        return await socket.ReceiveAsync(new byte[256], timeout.Token);
     }
 
     private async Task<WebSocket> ConnectAsync(string email)

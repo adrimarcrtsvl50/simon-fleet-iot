@@ -129,7 +129,7 @@ npm run typecheck
 
 ## 5. Tests
 
-**Backend** — 118 tests. Los de integración necesitan Docker en marcha:
+**Backend** — 119 tests. Los de integración necesitan Docker en marcha:
 
 ```bash
 dotnet test backend
@@ -162,7 +162,8 @@ Con la demo en Docker y la sesión iniciada como **administrador** en http://loc
 4. Recarga la página sin salir de *Flota*: la lista, el mapa y los gráficos siguen ahí.
 5. Ve a *Alertas* y pulsa **Reconocer**: queda como «pendiente de sincronizar».
 6. Arranca la API: `docker compose start api`
-7. En segundos el indicador vuelve a **En línea** y la alerta pasa a «Reconocida» sola.
+7. En unos segundos (10 como mucho, que es el tope de la espera entre reintentos) el indicador
+   vuelve a **En línea** y la alerta pasa a «Reconocida» sola.
 
 **B. Sin red en absoluto**
 

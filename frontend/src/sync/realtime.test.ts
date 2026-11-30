@@ -54,11 +54,12 @@ function setup() {
 const noJitter = () => 1
 
 describe('espera entre reintentos', () => {
-  it('crece de forma exponencial y se limita a 30 segundos', () => {
+  it('crece de forma exponencial y se limita a 10 segundos', () => {
     expect(reconnectDelay(0, noJitter)).toBe(1000)
     expect(reconnectDelay(1, noJitter)).toBe(2000)
     expect(reconnectDelay(3, noJitter)).toBe(8000)
-    expect(reconnectDelay(10, noJitter)).toBe(30_000)
+    expect(reconnectDelay(4, noJitter)).toBe(10_000)
+    expect(reconnectDelay(10, noJitter)).toBe(10_000)
   })
 
   it('incluye un componente aleatorio entre la mitad y el total', () => {
