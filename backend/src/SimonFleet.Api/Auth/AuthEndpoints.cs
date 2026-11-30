@@ -6,10 +6,21 @@ using SimonFleet.Core.Auth;
 
 namespace SimonFleet.Api.Auth;
 
+/// <summary>Credenciales para obtener un token.</summary>
+/// <param name="Email">Correo del usuario. No distingue mayúsculas.</param>
+/// <param name="Password">Contraseña en texto. No se guarda: se compara con el hash PBKDF2.</param>
 public sealed record LoginRequest(string Email, string Password);
 
+/// <summary>Usuario autenticado.</summary>
+/// <param name="Id">Identificador estable del usuario.</param>
+/// <param name="Email">Correo con el que inició sesión.</param>
+/// <param name="Role">Rol: <c>admin</c> o <c>user</c> (el operador).</param>
 public sealed record UserDto(Guid Id, string Email, string Role);
 
+/// <summary>Token emitido tras un inicio de sesión válido.</summary>
+/// <param name="AccessToken">JWT firmado con HS256. Se envía como <c>Authorization: Bearer</c>.</param>
+/// <param name="ExpiresAt">Momento UTC en el que el token deja de ser válido.</param>
+/// <param name="User">Usuario al que pertenece el token.</param>
 public sealed record LoginResponse(string AccessToken, DateTimeOffset ExpiresAt, UserDto User);
 
 public static class AuthEndpoints

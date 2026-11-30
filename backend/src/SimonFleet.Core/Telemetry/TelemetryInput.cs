@@ -1,6 +1,13 @@
 namespace SimonFleet.Core.Telemetry;
 
 /// <summary>Lectura enviada por un dispositivo IoT a bordo de un vehículo.</summary>
+/// <param name="DeviceId">Identificador del dispositivo, tal como lo envía el equipo. Máximo 64 caracteres.</param>
+/// <param name="RecordedAt">Momento de la medición en el dispositivo, en UTC. No puede ir más de 5 minutos al futuro ni tener más de 30 días.</param>
+/// <param name="Latitude">Latitud en grados, entre -90 y 90.</param>
+/// <param name="Longitude">Longitud en grados, entre -180 y 180.</param>
+/// <param name="SpeedKmh">Velocidad en kilómetros por hora, entre 0 y 300.</param>
+/// <param name="FuelLiters">Combustible restante, en litros, entre 0 y 2000.</param>
+/// <param name="TemperatureC">Temperatura del sensor, en grados Celsius, entre -60 y 200.</param>
 public sealed record TelemetryInput(
     string DeviceId,
     DateTimeOffset RecordedAt,

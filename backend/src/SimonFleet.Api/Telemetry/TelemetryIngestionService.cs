@@ -9,6 +9,10 @@ using SimonFleet.Core.Telemetry;
 
 namespace SimonFleet.Api.Telemetry;
 
+/// <summary>Lectura que no se guardó.</summary>
+/// <param name="Index">Posición de la lectura dentro del lote, empezando en 0.</param>
+/// <param name="DeviceId">Identificador de dispositivo que traía la lectura.</param>
+/// <param name="Reason">Por qué se rechazó: validación o dispositivo desconocido.</param>
 public sealed record RejectedReading(int Index, string DeviceId, string Reason);
 
 /// <param name="Accepted">Lecturas nuevas guardadas.</param>

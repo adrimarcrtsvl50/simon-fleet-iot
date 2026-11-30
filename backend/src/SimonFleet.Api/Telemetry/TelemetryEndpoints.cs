@@ -6,6 +6,8 @@ using SimonFleet.Core.Telemetry;
 
 namespace SimonFleet.Api.Telemetry;
 
+/// <summary>Lote de lecturas acumuladas por un dispositivo mientras no tenía conexión.</summary>
+/// <param name="Readings">Lecturas del lote. Entre 1 y el máximo configurado (500 por defecto).</param>
 public sealed record TelemetryBatchRequest(IReadOnlyList<TelemetryInput> Readings);
 
 public static class TelemetryEndpoints

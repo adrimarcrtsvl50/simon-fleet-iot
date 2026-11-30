@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -40,10 +41,10 @@ public static class VehicleEndpoints
     }
 
     private static async Task<Results<Ok<List<ReadingDto>>, NotFound, ValidationProblem>> GetHistoryAsync(
-        Guid id,
-        DateTimeOffset? from,
-        DateTimeOffset? to,
-        int? maxPoints,
+        [Description("Identificador del vehículo.")] Guid id,
+        [Description("Inicio del rango, en UTC. Por defecto, una hora antes de 'to'.")] DateTimeOffset? from,
+        [Description("Fin del rango, en UTC. Por defecto, la hora actual.")] DateTimeOffset? to,
+        [Description("Cantidad máxima de puntos. Entre 1 y 2000; por defecto, 300.")] int? maxPoints,
         FleetDbContext db,
         TimeProvider time,
         CancellationToken cancellationToken)
