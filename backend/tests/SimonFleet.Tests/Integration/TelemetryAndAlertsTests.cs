@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using SimonFleet.Api.Data;
 using SimonFleet.Core.Auth;
 
 namespace SimonFleet.Tests.Integration;
@@ -255,5 +256,34 @@ public class PredictiveAlertTests(FleetApiFactory factory)
 
         var after = await admin.GetFromJsonAsync<JsonElement>("/api/alerts?activeOnly=true");
         Assert.Equal(JsonValueKind.Null, after[0].GetProperty("acknowledgedAt").ValueKind);
+    }
+
+    [Fact]
+    public async Task Una_sesion_anterior_a_recrear_la_base_de_datos_puede_seguir_escribiendo()
+    {
+        // Caso real: «docker compose down -v» con el navegador abierto. El usuario de demostración renace
+        // con el mismo identificador, así que el token que emitió la base de datos anterior sigue sirviendo.
+        await factory.ResetTelemetryAsync();
+        using var device = factory.CreateDeviceClient();
+        await TelemetryIngestionTests.PostBatchAsync(device, new
+        {
+            readings = Readings.Series(Truck, Readings.Now(), TimeSpan.FromMinutes(20), endFuel: 30, rateLph: 40),
+        });
+
+        var previousToken = new JwtService(new JwtOptions { Secret = FleetApiFactory.JwtSecret }, TimeProvider.System)
+            .CreateToken(
+                DatabaseInitializer.SeedUserId(FleetApiFactory.AdminEmail).ToString(),
+                FleetApiFactory.AdminEmail,
+                Roles.Admin)
+            .Token;
+        using var previous = factory.CreateClient();
+        previous.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", previousToken);
+
+        var alerts = await previous.GetFromJsonAsync<JsonElement>("/api/alerts?activeOnly=true");
+        using var ack = await previous.PostAsync($"/api/alerts/{alerts[0].GetProperty("id").GetGuid()}/ack", null);
+        var acknowledged = await ack.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.OK, ack.StatusCode);
+        Assert.NotEqual(JsonValueKind.Null, acknowledged.GetProperty("acknowledgedAt").ValueKind);
     }
 }

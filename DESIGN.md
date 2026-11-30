@@ -113,6 +113,12 @@ autorización estándar (`RequireAuthorization("AdminOnly")`) sin reimplementarl
   eliminado. Para las lecturas se acepta ese margen (es el precio de no consultar la base de datos
   en cada petición). Las operaciones que quedan ligadas al usuario, como reconocer una alerta,
   comprueban que siga existiendo y responden 401 para forzar un nuevo inicio de sesión.
+- **Usuarios de demostración con identificador estable**: su `id` no es aleatorio, se deriva del
+  correo (SHA-256 con formato de UUID versión 8). Así, al recrear la base de datos
+  (`docker compose down -v`) renacen con el mismo identificador y las sesiones abiertas siguen
+  apuntando a un usuario que existe. Con identificadores aleatorios, repetir la demo dejaba esas
+  sesiones huérfanas: el panel seguía mostrando datos, pero el primer «Reconocer» devolvía 401 y
+  enviaba al login en mitad de la prueba sin conexión.
 
 **Trade-off asumido — sin refresh tokens.** El token dura 60 minutos (8 horas en desarrollo, para
 que una demo no se interrumpa). Al expirar hay que volver a iniciar sesión. Un sistema real
@@ -306,8 +312,8 @@ y en `mobile/`. Un paquete compartido evitaría la duplicación a cambio de conf
 
 | Capa | Qué se prueba | Cómo |
 |---|---|---|
-| Dominio (91 tests) | JWT (firma alterada, `alg: none`, expiración…), hash, predicción, histéresis, máscara, validación, simulador | xUnit sin dependencias, reloj falso |
-| API (23 tests) | Login, roles, ingesta idempotente, ciclo completo de una alerta, sesiones huérfanas, WebSocket por rol | API real en memoria + **PostgreSQL real** (Testcontainers) |
+| Dominio (94 tests) | JWT (firma alterada, `alg: none`, expiración…), hash, predicción, histéresis, máscara, validación, simulador, identificador estable de los usuarios de demostración | xUnit sin dependencias, reloj falso |
+| API (24 tests) | Login, roles, ingesta idempotente, ciclo completo de una alerta, sesiones huérfanas y sesiones que sobreviven a recrear la base de datos, WebSocket por rol | API real en memoria + **PostgreSQL real** (Testcontainers) |
 | Web (51 tests) | Outbox, reconciliación de la caché, cliente WebSocket, rutas protegidas, sesión | Vitest, `fake-indexeddb`, WebSocket simulado |
 | Móvil (28 tests) | Outbox, persistencia tras reinicio, reconciliación de la caché, telemetría, permiso de red local | Jest (`jest-expo`) con AsyncStorage simulado |
 

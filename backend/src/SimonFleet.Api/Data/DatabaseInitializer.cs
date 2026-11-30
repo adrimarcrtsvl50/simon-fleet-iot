@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SimonFleet.Api.Configuration;
@@ -9,6 +11,8 @@ namespace SimonFleet.Api.Data;
 /// <summary>Aplica migraciones y carga los datos de demostración al arrancar, según la configuración.</summary>
 public static class DatabaseInitializer
 {
+    private const string SeedUserNamespace = "simon-fleet:seed-user:";
+
     public static async Task InitializeDatabaseAsync(this WebApplication app)
     {
         await using var scope = app.Services.CreateAsyncScope();
@@ -31,6 +35,27 @@ public static class DatabaseInitializer
 
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
+    /// <summary>
+    /// Identificador estable de un usuario de demostración: el mismo correo produce siempre el mismo
+    /// <see cref="Guid"/>, en cualquier base de datos.
+    /// </summary>
+    /// <remarks>
+    /// Con un identificador aleatorio, recrear la base de datos (<c>docker compose down -v</c>) dejaba
+    /// huérfanas las sesiones abiertas: el token seguía siendo válido, pero su <c>sub</c> apuntaba a un
+    /// usuario que ya no existía y la primera escritura devolvía 401. Derivarlo del correo hace que el
+    /// usuario renazca con su identificador y la sesión siga sirviendo.
+    /// </remarks>
+    public static Guid SeedUserId(string email)
+    {
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(Encoding.UTF8.GetBytes(SeedUserNamespace + NormalizeEmail(email)), hash);
+
+        // UUID versión 8 (RFC 9562, contenido definido por la aplicación): se fijan versión y variante.
+        hash[6] = (byte)((hash[6] & 0x0F) | 0x80);
+        hash[8] = (byte)((hash[8] & 0x3F) | 0x80);
+        return new Guid(hash[..16], bigEndian: true);
+    }
+
     /// <summary>Idempotente: solo inserta los usuarios y vehículos que todavía no existen.</summary>
     private static async Task SeedAsync(FleetDbContext db, SeedSettings seed, TimeProvider time, ILogger logger)
     {
@@ -44,7 +69,7 @@ public static class DatabaseInitializer
 
             db.Users.Add(new User
             {
-                Id = Guid.CreateVersion7(),
+                Id = SeedUserId(user.Email),
                 Email = NormalizeEmail(user.Email),
                 PasswordHash = PasswordHasher.Hash(user.Password),
                 Role = user.Role,

@@ -54,6 +54,10 @@ docker compose down -v
 docker compose up -d
 ```
 
+No hace falta cerrar el navegador ni volver a iniciar sesión: los usuarios de demostración se
+recrean con el mismo identificador, así que las ventanas abiertas se reconectan y se ponen al día
+solas.
+
 ## 3. Modo desarrollo
 
 Levanta solo la base de datos en Docker y ejecuta el resto en tu máquina:
@@ -125,7 +129,7 @@ npm run typecheck
 
 ## 5. Tests
 
-**Backend** — 114 tests. Los de integración necesitan Docker en marcha:
+**Backend** — 118 tests. Los de integración necesitan Docker en marcha:
 
 ```bash
 dotnet test backend
@@ -152,11 +156,11 @@ Con la demo en Docker y la sesión iniciada como **administrador** en http://loc
 
 **A. Sin servidor** (el caso más claro para una demostración)
 
-1. Espera a que exista una alerta y abre el detalle de un par de vehículos.
+1. Espera a que exista una alerta y, en *Flota*, abre el detalle de un vehículo.
 2. Detén la API: `docker compose stop api`
 3. El indicador pasa a **Reconectando…** y aparece el aviso de datos guardados.
-4. Recarga la página: la flota, el mapa y los gráficos siguen ahí.
-5. En *Alertas*, pulsa **Reconocer**: queda como «pendiente de sincronizar».
+4. Recarga la página sin salir de *Flota*: la lista, el mapa y los gráficos siguen ahí.
+5. Ve a *Alertas* y pulsa **Reconocer**: queda como «pendiente de sincronizar».
 6. Arranca la API: `docker compose start api`
 7. En segundos el indicador vuelve a **En línea** y la alerta pasa a «Reconocida» sola.
 
